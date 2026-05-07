@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "esModuleInterop": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@repo/core":             ["packages/core/src/index.ts"],
+      "@repo/db":               ["packages/db/src/index.ts"],
+      "@repo/retell":           ["packages/integrations/retell/src/index.ts"],
+      "@repo/google-calendar":  ["packages/integrations/google-calendar/src/index.ts"],
+      "@repo/twilio":           ["packages/integrations/twilio/src/index.ts"],
+      "@repo/hvac":             ["packages/trade-modules/hvac/src/index.ts"]
+    }
+  }
+}
