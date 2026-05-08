@@ -6,16 +6,6 @@
 **Institution:** Kutaisi International University, School of Computer Science
 **Status:** Living document — update as decisions change.
 
----
-
-## 0. How to use this document
-
-This is the developer-facing specification. The capstone proposal is the committee-facing pitch; this document is what you and Luka actually read when implementing. Every architectural decision, data shape, error handling rule, and test target lives here. If something is true of the system, it must be in this file. If this file conflicts with anything else, this file wins — and then you update it.
-
-When a decision changes, edit the relevant section and add a line under "Decision log" at the bottom with the date and the change.
-
----
-
 ## 1. Goals and non-goals
 
 ### 1.1 Goals
@@ -101,8 +91,6 @@ The system is "done" when:
   /seed                    Seed data for development tenant
 /docs
   spec.md                  This file
-  todo.md                  Implementation checklist
-  decisions.md             Append-only log of design decisions and incidents
   /diagrams                Architecture and sequence diagrams
 ```
 
