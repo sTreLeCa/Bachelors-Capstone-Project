@@ -16,12 +16,13 @@
     "sourceMap": true,
     "baseUrl": ".",
     "paths": {
-      "@repo/core":             ["packages/core/src/index.ts"],
-      "@repo/db":               ["packages/db/src/index.ts"],
-      "@repo/retell":           ["packages/integrations/retell/src/index.ts"],
-      "@repo/google-calendar":  ["packages/integrations/google-calendar/src/index.ts"],
-      "@repo/twilio":           ["packages/integrations/twilio/src/index.ts"],
-      "@repo/hvac":             ["packages/trade-modules/hvac/src/index.ts"]
+      "@repo/core": ["packages/core/src/index.ts"],
+      "@repo/db": ["packages/db/src/index.ts"],
+      "@repo/retell": ["packages/integrations/retell/src/index.ts"],
+      "@repo/google-calendar": ["packages/integrations/google-calendar/src/index.ts"],
+      "@repo/twilio": ["packages/integrations/twilio/src/index.ts"],
+      "@repo/hvac": ["packages/trade-modules/hvac/src/index.ts"]
     }
-  }
+  },
+  "exclude": ["apps/**", "node_modules/**"]
 }

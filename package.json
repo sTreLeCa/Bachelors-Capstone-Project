@@ -10,10 +10,21 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test":  "npm run test  --workspaces --if-present",
-    "lint":  "npm run lint  --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit -p tsconfig.base.json"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.59.2",
+    "@typescript-eslint/parser": "^8.59.2",
+    "eslint": "^10.3.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.5",
+    "prettier": "^3.8.3",
+    "typescript": "^5.9.3"
   }
 }
