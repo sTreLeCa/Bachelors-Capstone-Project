@@ -6,11 +6,21 @@
 **Institution:** Kutaisi International University, School of Computer Science
 **Status:** Living document — update as decisions change.
 
+---
+
+## 0. How to use this document
+
+This is the developer-facing specification. The capstone proposal is the committee-facing pitch; this document is what you and Luka actually read when implementing. Every architectural decision, data shape, error handling rule, and test target lives here. If something is true of the system, it must be in this file. If this file conflicts with anything else, this file wins — and then you update it.
+
+When a decision changes, edit the relevant section and add a line under "Decision log" at the bottom with the date and the change.
+
+---
+
 ## 1. Goals and non-goals
 
 ### 1.1 Goals
 
-The system answers inbound phone calls for local service businesses, conducts a structured intake conversation, verifies the caller is in service area, books an appointment with concurrency-safe scheduling, and triggers downstream messaging. It is multi-tenant: a single deployment serves multiple businesses, each with their own data, configuration, and rules, fully isolated from one another.
+The system answers inbound phone calls for local service businesses (HVAC primary, plumbing/electrical adaptable), conducts a structured intake conversation, verifies the caller is in service area, books an appointment with concurrency-safe scheduling, and triggers downstream messaging. It is multi-tenant: a single deployment serves multiple businesses, each with their own data, configuration, and rules, fully isolated from one another.
 
 ### 1.2 Non-goals
 
@@ -179,7 +189,77 @@ Any single layer failing does not compromise isolation.
 - All UUIDs use `gen_random_uuid()` as default.
 - All timestamps are `TIMESTAMPTZ`, never `TIMESTAMP`.
 
-### 6.3 Critical constraints
+### 6.3 Required column definitions
+
+These columns are not obvious from the schema overview and must be explicit to prevent implementation drift.
+
+**`tenants` — minimum required columns:**
+```sql
+id          UUID PRIMARY KEY DEFAULT gen_random_uuid()
+name        TEXT NOT NULL               -- display name, e.g. "Comfort Pro HVAC"
+slug        TEXT NOT NULL UNIQUE        -- URL-safe identifier, e.g. "comfort-pro-hvac"
+timezone    TEXT NOT NULL DEFAULT 'America/Chicago'
+            -- IANA timezone string. Required for business-hours logic — business_hours
+            -- stores open_time/close_time as TIME with no tz; the availability engine
+            -- must convert UTC call timestamps to this local timezone before comparing.
+created_at  TIMESTAMPTZ DEFAULT NOW()
+```
+
+**`tenant_settings` — required columns beyond JSONB blobs:**
+```sql
+id                  UUID PRIMARY KEY DEFAULT gen_random_uuid()
+tenant_id           UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE
+-- Retell/Twilio integration:
+retell_agent_id     TEXT             -- Retell agent ID for this tenant's phone number
+twilio_phone_number TEXT             -- The tenant's Twilio number in E.164 format
+-- Caller routing:
+referral_message    TEXT             -- Optional text for out-of-area callers (spec §16)
+-- Policy:
+after_hours_policy  TEXT NOT NULL DEFAULT 'capture_callback'
+                    -- Allowed values: 'capture_callback' | 'escalate_emergency_only'
+                    -- 'capture_callback': capture lead and promise callback
+                    -- 'escalate_emergency_only': only escalate if urgency=emergency
+recording_enabled   BOOLEAN NOT NULL DEFAULT FALSE
+-- Retell call routing note: when Retell starts a call, it injects the tenant_id as a
+-- dynamic variable. The server reads this from the webhook payload to scope all queries.
+-- The retell_agent_id column is how the platform knows which Retell agent maps to which
+-- tenant — needed for agent management and webhook routing validation.
+booking_rules       JSONB NOT NULL DEFAULT '{}'
+                    -- { emergency_slots: int, buffer_minutes: int }
+escalation_rules    JSONB NOT NULL DEFAULT '{}'
+                    -- { business_hours_number: text, after_hours_number: text, on_call_name?: text }
+calendar_config     JSONB NOT NULL DEFAULT '{}'
+                    -- { refresh_token?: string, external_calendar_id?: string }
+```
+
+**`services` — inquiry_only flag:**
+```sql
+is_inquiry_only   BOOLEAN NOT NULL DEFAULT FALSE
+-- When true, the agent MUST NOT book an appointment for this service.
+-- It gathers contact info and creates a lead for staff callback.
+-- This mirrors the INQUIRY_ONLY tag on RAG chunks but operates at the
+-- booking layer — the availability tool must skip is_inquiry_only services
+-- when generating bookable slots.
+```
+
+**`business_hours` — day_of_week encoding:**
+```sql
+day_of_week   SMALLINT NOT NULL   -- 0=Sunday, 1=Monday, ..., 6=Saturday
+              CHECK (day_of_week BETWEEN 0 AND 6)
+open_time     TIME NOT NULL       -- local time, interpreted in tenants.timezone
+close_time    TIME NOT NULL       -- local time, interpreted in tenants.timezone
+is_closed     BOOLEAN NOT NULL DEFAULT FALSE
+```
+
+**`holiday_closures` — name is required:**
+```sql
+name          TEXT NOT NULL   -- e.g. "Christmas", "Custom company day"
+date          DATE NOT NULL
+is_recurring  BOOLEAN NOT NULL DEFAULT FALSE
+              -- If true, recurs annually on the same month/day
+```
+
+### 6.4 Critical constraints
 
 **Appointments — overlap prevention:**
 ```sql
@@ -203,7 +283,7 @@ expires_at TIMESTAMPTZ DEFAULT NOW() + INTERVAL '24 hours'
 ```
 A nightly cron drops expired rows.
 
-### 6.4 RLS policy template
+### 6.5 RLS policy template
 
 Apply to every table:
 
@@ -222,7 +302,7 @@ CREATE POLICY service_role_access ON <table>
 
 `audit_events` is the exception: no UPDATE or DELETE policies, making it append-only for authenticated users.
 
-### 6.5 Required indexes
+### 6.6 Required indexes
 
 | Index | Purpose | Where |
 |---|---|---|
@@ -235,7 +315,7 @@ CREATE POLICY service_role_access ON <table>
 | `(tenant_id, created_at DESC)` | Audit timeline | `audit_events` |
 | `(expires_at)` | Idempotency cleanup | `idempotency_keys` |
 
-### 6.6 Full DDL
+### 6.7 Full DDL
 
 The full SQL is maintained in `/supabase/migrations`. Each migration is a single timestamped file. Never edit a migration after it has been applied — write a new one.
 
@@ -255,9 +335,9 @@ Nine tools, exactly. The agent has access to nothing else.
 | 6 | `create_call_log(payload)` | Store transcript, summary, sentiment, intent | Yes (key required) |
 | 7 | `handoff_to_human(reason)` | Escalate to human; return routing info | No |
 | 8 | `send_message(template_id, channel, payload)` | Send template-only SMS or email | Yes (key required) |
-| 9 | `cancel_appointment(appointment_id, reason)` | Cancel an existing appointment and release the slot | Yes (key required) |
+| 9 | `cancel_appointment(appointment_id, reason)` | Cancel an existing appointment, release the slot, stop reminder chain | Yes (key required) |
 
-**Why tool 9 exists:** Without `cancel_appointment`, a caller asking to reschedule forces the agent to call `book_appointment` for the new slot while leaving the original appointment active. The EXCLUDE constraint only prevents *overlapping* slots — it does not prevent one contact holding two distinct non-overlapping appointments. This creates ghost bookings and false availability gaps. The cancel tool drops the original slot before or after the new one is booked.
+**Why tool 9 exists:** Without `cancel_appointment`, a caller rescheduling their appointment forces the agent to call `book_appointment` for the new slot while leaving the original appointment active in the database. The `EXCLUDE` constraint only prevents *overlapping* slots — it does not prevent one contact holding two distinct non-overlapping appointments. Ghost bookings accumulate, availability calculations become wrong, and calendar sync creates phantom events. The cancel tool atomically marks the old slot cancelled and stops its reminder workflow chain before or after booking the new slot.
 
 ### 7.1 Standard response schema
 
@@ -276,24 +356,24 @@ The agent's system prompt instructs it to follow `instructions` and let `next_ac
 
 ### 7.2 Idempotency
 
-The server — not the AI agent — is responsible for deriving idempotency keys. The agent must never generate or pass its own `idempotency_key`. Relying on the client (an LLM) to maintain a deterministic `step_index` counter across independent tool calls is brittle and is an anti-pattern; LLMs are not reliable state machines.
+The server — not the AI agent — is responsible for deriving idempotency keys. The agent must never generate or pass its own `idempotency_key` field. Relying on the client (an LLM) to maintain a deterministic `step_index` counter across independent tool calls is brittle and is an anti-pattern; LLMs are not reliable state machines.
 
-Instead, the `withVoiceTool` middleware extracts Retell's guaranteed-unique identifier from the incoming webhook context and constructs the key server-side:
+Instead, the `withVoiceTool` middleware extracts Retell's guaranteed-unique call identifier from the incoming webhook payload and constructs the key server-side:
 
 ```typescript
-// Server derives key from Retell's webhook-injected identifiers
+// Server derives key — agent passes nothing
+const retellCallId = body.call?.call_id ?? body.call_id;
 const idempotencyKey = `${retellCallId}:${toolName}`;
 ```
 
-`retellCallId` is extracted from the Retell webhook payload (`call.call_id` or equivalent — check current Retell docs at integration time). This value is guaranteed unique per call by Retell and is injected on every webhook, including retries.
+`retellCallId` is the unique call identifier Retell injects into every webhook, including retries of the same call. This value is guaranteed unique per call by Retell. **Verify the exact field name against current Retell docs at integration time** and document what you confirmed in a code comment.
 
 The server then:
-
 1. Looks up the key in `idempotency_keys`.
 2. If found and not expired, returns the cached response without re-executing.
-3. If not found, executes, stores `(key, response)` with `expires_at = NOW() + 24h`, returns response.
+3. If not found, executes, stores `(key, response, tenant_id)` with `expires_at = NOW() + 24h`, returns response.
 
-This means Zod input schemas for all mutating tools do **not** include `idempotency_key` as a field — there is nothing for the agent to pass.
+Zod input schemas for all mutating tools do **not** include an `idempotency_key` field — there is nothing for the agent to pass.
 
 ### 7.3 Authentication
 
@@ -573,15 +653,17 @@ If the result is non-empty, deployment fails.
 |---|---|
 | Caller asks for a human | `handoff_to_human('caller_requested')` immediately, no friction |
 | Bad audio / repeated misunderstandings | `send_message('sms_fallback', ...)`, then end call gracefully |
-| Out-of-service-area caller | Polite decline; if tenant has referral configured, offer it |
-| After-hours call | Apply `tenant_settings.after_hours_policy` — capture and callback, or escalate if emergency |
-| Caller asks to reschedule | Agent calls `cancel_appointment` on the existing appointment, then calls `get_availability` and `book_appointment` for the new slot. Never leave two active appointments for the same caller. |
-| Caller asks to cancel | `cancel_appointment(appointment_id, reason)` marks the appointment `status='cancelled'`, fires the calendar delete job, and stops any pending reminder workflow jobs. |
-| Retell sends the same webhook twice | Idempotency key returns cached response; no duplicate state |
+| Out-of-service-area caller | Polite decline; if `tenant_settings.referral_message` is set, offer it |
+| After-hours call | Apply `tenant_settings.after_hours_policy` — `'capture_callback'` captures lead and promises callback; `'escalate_emergency_only'` only escalates if urgency=emergency |
+| Caller wants to reschedule | Agent calls `cancel_appointment` on the existing appointment, then calls `get_availability` and `book_appointment` for the new slot. Never leave two active appointments for the same caller. |
+| Caller wants to cancel | `cancel_appointment(appointment_id, reason)` marks status='cancelled', enqueues a calendar DELETE job, and stops all pending reminder jobs for that workflow chain. |
+| Two callers booking the same slot simultaneously | One succeeds, the other gets `{status: "conflict"}` and is offered the next slot |
+| Caller books a service with `is_inquiry_only = true` | `get_availability` must not return slots for this service. Agent gathers contact info and creates a lead for staff callback. |
+| Retell sends the same webhook twice | Idempotency key (server-derived from call_id + tool_name) returns cached response; no duplicate state |
 | Google Calendar API returns 500 | Appointment exists in DB with `sync_status = 'sync_failed'`, caller hears "reserved, team will confirm" |
 | RAG retrieval below threshold | Agent says "let me have a technician confirm," creates a callback task |
 | Blocked customer calls | `lookup_customer` returns `do_not_book = true`; agent ends call politely |
-| Call-recording consent (state-dependent) | Disabled by default, configurable per tenant; tenant takes legal responsibility |
+| Call-recording consent (state-dependent) | Disabled by default (`recording_enabled = false`), configurable per tenant; tenant takes legal responsibility |
 
 ---
 
@@ -609,7 +691,7 @@ If the result is non-empty, deployment fails.
 - 50 parallel `book_appointment` calls for the same slot. Exactly one succeeds. The other 49 receive `{status: "conflict"}`. No duplicate rows in `appointments`.
 
 **Idempotency:**
-- Send the same `book_appointment` request twice with the same `idempotency_key`. Second call returns the cached response. `appointments` has one row.
+- Send the same `book_appointment` webhook twice with the same Retell `call_id` (simulating a Retell retry). Server derives the same idempotency key both times. Second call returns the cached response. `appointments` has one row.
 
 **RAG:**
 - Question set of 30: 20 answerable from uploaded docs (hours, services offered, basic pricing), 10 out-of-scope (random factual, off-topic, hostile). Measure: % answered correctly, % correctly deferred, % wrongly answered, % wrongly deferred. Target: <5% wrongly answered.
@@ -655,8 +737,9 @@ GOOGLE_CALENDAR_CLIENT_ID
 GOOGLE_CALENDAR_CLIENT_SECRET
 GOOGLE_CALENDAR_REDIRECT_URI
 OPENAI_API_KEY
-SENDGRID_API_KEY        (optional)
-SENTRY_DSN              (optional)
+CRON_SECRET                 (Vercel Cron auth — Authorization: Bearer header)
+SENDGRID_API_KEY            (optional)
+SENTRY_DSN                  (optional)
 ```
 
 ### 18.3 Migration strategy
@@ -685,7 +768,7 @@ These are demo-day targets. Production tuning is out of scope.
 
 Everything not explicitly listed in §1.1 or as a "required" item elsewhere in this doc is out of scope. The following are tracked here so the capstone report can reference them as future work:
 
-- Reschedule UI flows (data model supports it; no dashboard UI built in v1)
+- Reschedule UI flows in the dashboard (cancel + rebook is supported by voice; the dashboard has no UI for it yet)
 - Full workflow library (no-show handling, seasonal re-engagement)
 - Plumbing and electrical trade modules
 - Reconciliation cron for calendar drift
@@ -708,9 +791,14 @@ Append-only. Each entry: date, decision, alternatives considered, rationale.
 | 2026-03-12 | Google Calendar as Phase 1 source of truth | In-house calendar | Real HVAC businesses already use Google; less to build |
 | 2026-03-12 | Cron-based workflow runner | Message queue (QStash, SQS) | Simpler, sufficient for our volume, native to Vercel |
 | 2026-03-12 | OpenAI text-embedding-3-small | Cohere, sentence-transformers | Cost/latency/quality balance; good ecosystem support |
-| 2026-05-08 | Server-derived idempotency keys (from Retell call_id) | Agent-passed step_index | LLMs are not reliable state machines; anti-pattern to let the client generate its own idempotency key. Provider-injected ID is guaranteed unique per request. |
-| 2026-05-08 | Added cancel_appointment as tool 9 | No cancel tool + rely on EXCLUDE | EXCLUDE prevents overlapping slots but not a contact holding two distinct non-overlapping appointments. Ghost bookings would accumulate on reschedule. |
-| 2026-05-08 | Supabase Admin API for RLS test user seeding | Raw SQL UUID inserts | Raw UUIDs in tenant_users create dangling FKs; auth.users is managed by Supabase Auth and cannot be seeded with raw SQL. Must use supabase.auth.admin.createUser() for authenticatable test users. |
+| 2026-05-08 | Server-derived idempotency keys from Retell call_id | Agent-passed step_index | LLMs are not reliable state machines; client-generated idempotency keys are an anti-pattern. Provider-injected ID is guaranteed unique per request and retry. |
+| 2026-05-08 | Added cancel_appointment as tool 9 | No cancel tool; rely on EXCLUDE | EXCLUDE prevents overlapping slots but not a contact holding two distinct non-overlapping appointments. Ghost bookings accumulate on reschedule without an explicit cancel. |
+| 2026-05-08 | Supabase Admin API for RLS test user seeding | Raw SQL UUID inserts | auth.users is managed by Supabase Auth in a private schema. Raw SQL UUIDs create dangling FKs; users cannot sign in. supabase.auth.admin.createUser() mints real authenticatable users. |
+| 2026-05-08 | after_hours_policy as enumerated string on tenant_settings | Free-form text | Availability engine and handoff logic must branch on this value. Undocumented strings cause silent failures. Allowed: 'capture_callback', 'escalate_emergency_only'. |
+| 2026-05-08 | timezone on tenants table | timezone on tenant_settings or absent | business_hours stores TIME with no tz. Without a tenant timezone, UTC call timestamps cannot be correctly compared to local business hours. |
+| 2026-05-08 | retell_agent_id and twilio_phone_number on tenant_settings | Not documented | Retell needs an agent ID to route calls; Twilio needs a from-number per tenant. Both are operationally required but were missing from the schema. |
+| 2026-05-08 | is_inquiry_only on services table | RAG chunk tag only | INQUIRY_ONLY RAG tag controls what the agent says, but the booking system also needs to know not to offer slots. Without this flag the availability tool returns slots for inquiry-only services. |
+| 2026-05-08 | Vercel Cron auth via Authorization: Bearer header | Custom x-cron-secret header | Vercel injects the secret as a standard Authorization Bearer header. Using a custom header causes silent 401s in production. |
 
 Add new rows as decisions evolve. Never delete a row — strikethrough and add a replacement.
 
