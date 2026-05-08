@@ -59,7 +59,7 @@ The system is "done" when:
 | SMS | Twilio | De facto standard, well-documented |
 | Email | SendGrid | Optional for the capstone; SMS-only is acceptable for the demo |
 | Calendar | Google Calendar API | Most likely provider a real HVAC business already uses |
-| Embeddings | OpenAI text-embedding-3-small (1536-dim) | Cheap and good enough |
+| Embeddings | Gemini text-embedding-004 (768-dim) | Team already has Gemini Pro access |
 | Hosting | Vercel | Free tier sufficient, native Next.js support |
 | Repo | GitHub (monorepo) | Standard |
 
@@ -480,7 +480,7 @@ The full library (no-show handling, seasonal re-engagement, lead nurture) is fut
 1. Admin uploads document via dashboard.
 2. Server stores raw file in Supabase Storage and creates `kb_documents` row.
 3. Server runs recursive character splitter: 500-char chunks, 50-char overlap.
-4. For each chunk, call OpenAI embeddings (`text-embedding-3-small`, 1536-dim).
+4. For each chunk, call Gemini embeddings (`text-embedding-004`, 768-dim).
 5. Insert into `kb_chunks` with `embedding`, `chunk_text`, and metadata tags assigned at upload time.
 
 ### 11.2 Retrieval
@@ -561,7 +561,7 @@ All errors caught and stored in `scheduled_jobs.last_error`. After max retries, 
 |---|---|
 | Google Calendar | Mark appointment `sync_status = 'sync_failed'`, never tell the caller it's confirmed externally, retry via `/api/cron/calendar-sync` |
 | Twilio | Retry with backoff via workflow runner; after 3 attempts, mark message failed, create admin task |
-| OpenAI embeddings | RAG ingest fails on chunk; entire upload retries; partial success allowed |
+| Gemini embeddings | RAG ingest fails on chunk; entire upload retries; partial success allowed |
 | Retell webhook to us | Retell retries; idempotency key prevents duplicates |
 | Our outbound to Retell | Not applicable — Retell calls us, not the other way |
 
@@ -724,7 +724,7 @@ TWILIO_FROM_NUMBER
 GOOGLE_CALENDAR_CLIENT_ID
 GOOGLE_CALENDAR_CLIENT_SECRET
 GOOGLE_CALENDAR_REDIRECT_URI
-OPENAI_API_KEY
+GEMINI_API_KEY
 CRON_SECRET                 (Vercel Cron auth — Authorization: Bearer header)
 SENDGRID_API_KEY            (optional)
 SENTRY_DSN                  (optional)
@@ -779,6 +779,7 @@ Append-only. Each entry: date, decision, alternatives considered, rationale.
 | 2026-03-12 | Google Calendar as Phase 1 source of truth | In-house calendar | Real HVAC businesses already use Google; less to build |
 | 2026-03-12 | Cron-based workflow runner | Message queue (QStash, SQS) | Simpler, sufficient for our volume, native to Vercel |
 | 2026-03-12 | OpenAI text-embedding-3-small | Cohere, sentence-transformers | Cost/latency/quality balance; good ecosystem support |
+| 2026-05-08 | Switched to Gemini text-embedding-004 | OpenAI | Team already has Gemini Pro access, saving money and setup time |
 | 2026-05-08 | Server-derived idempotency keys from Retell call_id | Agent-passed step_index | LLMs are not reliable state machines; client-generated idempotency keys are an anti-pattern. Provider-injected ID is guaranteed unique per request and retry. |
 | 2026-05-08 | Added cancel_appointment as tool 9 | No cancel tool; rely on EXCLUDE | EXCLUDE prevents overlapping slots but not a contact holding two distinct non-overlapping appointments. Ghost bookings accumulate on reschedule without an explicit cancel. |
 | 2026-05-08 | Supabase Admin API for RLS test user seeding | Raw SQL UUID inserts | auth.users is managed by Supabase Auth in a private schema. Raw SQL UUIDs create dangling FKs; users cannot sign in. supabase.auth.admin.createUser() mints real authenticatable users. |

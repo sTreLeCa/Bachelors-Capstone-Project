@@ -10,7 +10,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- metadata carries document-level tags propagated to all child chunks at ingest time.
 --
 -- kb_chunks: 500-char chunks with 50-char overlap, embedded with
--- text-embedding-3-small (1536-dim) per spec §11.1.
+-- text-embedding-004 (768-dim) per spec §11.1.
 -- The IVFFlat index enables cosine-distance ANN search (spec §6.5, §11.2).
 -- chunk_index preserves the original document order for context reconstruction.
 
@@ -49,7 +49,7 @@ CREATE TABLE kb_chunks (
   document_id UUID         NOT NULL,
   chunk_index INTEGER      NOT NULL,
   chunk_text  TEXT         NOT NULL,
-  embedding   vector(1536) NOT NULL,
+  embedding   vector(768) NOT NULL,
   metadata    JSONB        NOT NULL DEFAULT '{}',
   created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
 
