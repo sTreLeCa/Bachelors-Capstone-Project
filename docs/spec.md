@@ -38,30 +38,30 @@ The system is "done" when:
 
 ## 2. Stakeholders and users
 
-| Role | Who | Needs |
-|---|---|---|
-| End caller | Customer of the trade business | Call gets answered, problem understood, time slot booked, confirmation received |
-| Tenant admin | HVAC business owner | View leads, appointments, call logs, transcripts; configure hours/services/templates |
-| Tenant staff | Dispatcher, technician | View today's appointments, mark jobs complete, see call notes |
-| Platform operator | Us during the capstone, hypothetical SaaS operator after | Onboard new tenants, monitor system health, audit call decisions |
+| Role              | Who                                                      | Needs                                                                                |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| End caller        | Customer of the trade business                           | Call gets answered, problem understood, time slot booked, confirmation received      |
+| Tenant admin      | HVAC business owner                                      | View leads, appointments, call logs, transcripts; configure hours/services/templates |
+| Tenant staff      | Dispatcher, technician                                   | View today's appointments, mark jobs complete, see call notes                        |
+| Platform operator | Us during the capstone, hypothetical SaaS operator after | Onboard new tenants, monitor system health, audit call decisions                     |
 
 ---
 
 ## 3. Technology stack
 
-| Layer | Technology | Why |
-|---|---|---|
-| Database | PostgreSQL via Supabase | RLS, exclusion constraints, pgvector all in one |
-| Auth | Supabase Auth | JWT-based, integrates with RLS via token claims |
+| Layer         | Technology                                | Why                                                                                 |
+| ------------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| Database      | PostgreSQL via Supabase                   | RLS, exclusion constraints, pgvector all in one                                     |
+| Auth          | Supabase Auth                             | JWT-based, integrates with RLS via token claims                                     |
 | Backend / API | Next.js API routes (TypeScript) on Vercel | Edge runtime for latency-critical voice endpoints, Node runtime for everything else |
-| Frontend | Next.js + React + Tailwind CSS | Same codebase as API for the dashboard |
-| Voice agent | Retell AI | Webhook-based tool calling, low latency, decent transcript quality |
-| SMS | Twilio | De facto standard, well-documented |
-| Email | SendGrid | Optional for the capstone; SMS-only is acceptable for the demo |
-| Calendar | Google Calendar API | Most likely provider a real HVAC business already uses |
-| Embeddings | Gemini text-embedding-004 (768-dim) | Team already has Gemini Pro access |
-| Hosting | Vercel | Free tier sufficient, native Next.js support |
-| Repo | GitHub (monorepo) | Standard |
+| Frontend      | Next.js + React + Tailwind CSS            | Same codebase as API for the dashboard                                              |
+| Voice agent   | Retell AI                                 | Webhook-based tool calling, low latency, decent transcript quality                  |
+| SMS           | Twilio                                    | De facto standard, well-documented                                                  |
+| Email         | SendGrid                                  | Optional for the capstone; SMS-only is acceptable for the demo                      |
+| Calendar      | Google Calendar API                       | Most likely provider a real HVAC business already uses                              |
+| Embeddings    | Gemini text-embedding-004 (768-dim)       | Team already has Gemini Pro access                                                  |
+| Hosting       | Vercel                                    | Free tier sufficient, native Next.js support                                        |
+| Repo          | GitHub (monorepo)                         | Standard                                                                            |
 
 ### 3.1 Pinned versions (update when bumped)
 
@@ -140,6 +140,7 @@ The system is a layered architecture with strict separation between the voice ag
 **Database-first booking.** Appointment integrity is guaranteed by a Postgres `EXCLUDE USING gist` constraint on overlapping time ranges per tenant. Race conditions are physically impossible at the DB layer. External calendar sync happens after the DB commit, asynchronously, and never causes a false confirmation to the caller.
 
 **Defense-in-depth multi-tenancy.** Every row carries `tenant_id`. Isolation is enforced at four independent layers:
+
 1. Schema requires `tenant_id NOT NULL` on every business table
 2. RLS policies filter by JWT `tenant_id` claim
 3. Composite foreign keys `(tenant_id, parent_id)` prevent cross-tenant references at the DB level
@@ -157,16 +158,16 @@ Any single layer failing does not compromise isolation.
 
 23 tables in 8 logical groups:
 
-| Group | Tables |
-|---|---|
-| Tenancy | `tenants`, `tenant_users` |
-| Configuration | `tenant_settings`, `business_hours`, `holiday_closures`, `service_areas`, `services` |
-| CRM | `contacts`, `accounts`, `leads`, `jobs`, `appointments`, `notes`, `tags`, `entity_tags`, `tasks` |
-| Communications | `calls`, `call_transcripts`, `messages`, `message_templates` |
-| Automation | `workflows`, `workflow_runs`, `scheduled_jobs` |
-| Knowledge base | `kb_documents`, `kb_chunks` |
-| Audit | `audit_events` |
-| Idempotency | `idempotency_keys` |
+| Group          | Tables                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| Tenancy        | `tenants`, `tenant_users`                                                                        |
+| Configuration  | `tenant_settings`, `business_hours`, `holiday_closures`, `service_areas`, `services`             |
+| CRM            | `contacts`, `accounts`, `leads`, `jobs`, `appointments`, `notes`, `tags`, `entity_tags`, `tasks` |
+| Communications | `calls`, `call_transcripts`, `messages`, `message_templates`                                     |
+| Automation     | `workflows`, `workflow_runs`, `scheduled_jobs`                                                   |
+| Knowledge base | `kb_documents`, `kb_chunks`                                                                      |
+| Audit          | `audit_events`                                                                                   |
+| Idempotency    | `idempotency_keys`                                                                               |
 
 ### 6.2 Universal rules
 
@@ -182,6 +183,7 @@ Any single layer failing does not compromise isolation.
 These columns are not obvious from the schema overview and must be explicit to prevent implementation drift.
 
 **`tenants` — minimum required columns:**
+
 ```sql
 id          UUID PRIMARY KEY DEFAULT gen_random_uuid()
 name        TEXT NOT NULL               -- display name, e.g. "Comfort Pro HVAC"
@@ -194,6 +196,7 @@ created_at  TIMESTAMPTZ DEFAULT NOW()
 ```
 
 **`tenant_settings` — required columns beyond JSONB blobs:**
+
 ```sql
 id                  UUID PRIMARY KEY DEFAULT gen_random_uuid()
 tenant_id           UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE
@@ -221,6 +224,7 @@ calendar_config     JSONB NOT NULL DEFAULT '{}'
 ```
 
 **`services` — inquiry_only flag:**
+
 ```sql
 is_inquiry_only   BOOLEAN NOT NULL DEFAULT FALSE
 -- When true, the agent MUST NOT book an appointment for this service.
@@ -231,6 +235,7 @@ is_inquiry_only   BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
 **`business_hours` — day_of_week encoding:**
+
 ```sql
 day_of_week   SMALLINT NOT NULL   -- 0=Sunday, 1=Monday, ..., 6=Saturday
               CHECK (day_of_week BETWEEN 0 AND 6)
@@ -240,6 +245,7 @@ is_closed     BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
 **`holiday_closures` — name is required:**
+
 ```sql
 name          TEXT NOT NULL   -- e.g. "Christmas", "Custom company day"
 date          DATE NOT NULL
@@ -250,25 +256,31 @@ is_recurring  BOOLEAN NOT NULL DEFAULT FALSE
 ### 6.4 Critical constraints
 
 **Appointments — overlap prevention:**
+
 ```sql
 EXCLUDE USING gist (
   tenant_id WITH =,
   tstzrange(start_time, end_time) WITH &&
 )
 ```
+
 Requires `btree_gist` extension. This is the single most important guarantee in the system.
 
 **Contacts — phone uniqueness per tenant:**
+
 ```sql
 UNIQUE(tenant_id, phone_number)
 ```
+
 The same phone number can appear under different tenants but never twice within one tenant.
 
 **Idempotency keys:**
+
 ```sql
 key TEXT PRIMARY KEY
 expires_at TIMESTAMPTZ DEFAULT NOW() + INTERVAL '24 hours'
 ```
+
 A nightly cron drops expired rows.
 
 ### 6.5 RLS policy template
@@ -292,16 +304,16 @@ CREATE POLICY service_role_access ON <table>
 
 ### 6.6 Required indexes
 
-| Index | Purpose | Where |
-|---|---|---|
-| `(tenant_id, phone_number)` | Voice agent caller lookup | `contacts` |
-| `(tenant_id, start_time, end_time)` | Availability range scans | `appointments` |
-| `(status, due_at) WHERE status = 'pending'` | Workflow runner polling | `scheduled_jobs` |
-| `(tenant_id, status)` | Lead pipeline views | `leads` |
-| `(tenant_id, contact_id)` | Call history per contact | `calls` |
-| `IVFFlat (embedding vector_cosine_ops)` | RAG similarity search | `kb_chunks` |
-| `(tenant_id, created_at DESC)` | Audit timeline | `audit_events` |
-| `(expires_at)` | Idempotency cleanup | `idempotency_keys` |
+| Index                                       | Purpose                   | Where              |
+| ------------------------------------------- | ------------------------- | ------------------ |
+| `(tenant_id, phone_number)`                 | Voice agent caller lookup | `contacts`         |
+| `(tenant_id, start_time, end_time)`         | Availability range scans  | `appointments`     |
+| `(status, due_at) WHERE status = 'pending'` | Workflow runner polling   | `scheduled_jobs`   |
+| `(tenant_id, status)`                       | Lead pipeline views       | `leads`            |
+| `(tenant_id, contact_id)`                   | Call history per contact  | `calls`            |
+| `IVFFlat (embedding vector_cosine_ops)`     | RAG similarity search     | `kb_chunks`        |
+| `(tenant_id, created_at DESC)`              | Audit timeline            | `audit_events`     |
+| `(expires_at)`                              | Idempotency cleanup       | `idempotency_keys` |
 
 ### 6.7 Full DDL
 
@@ -313,19 +325,19 @@ The full SQL is maintained in `/supabase/migrations`. Each migration is a single
 
 Nine tools, exactly. The agent has access to nothing else.
 
-| # | Tool | Purpose | Idempotent? |
-|---|---|---|---|
-| 1 | `lookup_customer(phone)` | Identify caller, check block status, return service history | No (read-only) |
-| 2 | `check_service_area(zip, address?)` | Verify caller is in tenant's service area | No (read-only) |
-| 3 | `get_availability(date_range, job_type, urgency)` | Return available slots with buffers and rules applied | No (read-only) |
-| 4 | `create_or_update_lead(payload)` | Persist structured intake (name, problem, urgency, sentiment, intent) | Yes (key required) |
-| 5 | `book_appointment(payload)` | Atomic reservation + sync trigger | Yes (key required) |
-| 6 | `create_call_log(payload)` | Store transcript, summary, sentiment, intent | Yes (key required) |
-| 7 | `handoff_to_human(reason)` | Escalate to human; return routing info | No |
-| 8 | `send_message(template_id, channel, payload)` | Send template-only SMS or email | Yes (key required) |
-| 9 | `cancel_appointment(appointment_id, reason)` | Cancel an existing appointment, release the slot, stop reminder chain | Yes (key required) |
+| #   | Tool                                              | Purpose                                                               | Idempotent?        |
+| --- | ------------------------------------------------- | --------------------------------------------------------------------- | ------------------ |
+| 1   | `lookup_customer(phone)`                          | Identify caller, check block status, return service history           | No (read-only)     |
+| 2   | `check_service_area(zip, address?)`               | Verify caller is in tenant's service area                             | No (read-only)     |
+| 3   | `get_availability(date_range, job_type, urgency)` | Return available slots with buffers and rules applied                 | No (read-only)     |
+| 4   | `create_or_update_lead(payload)`                  | Persist structured intake (name, problem, urgency, sentiment, intent) | Yes (key required) |
+| 5   | `book_appointment(payload)`                       | Atomic reservation + sync trigger                                     | Yes (key required) |
+| 6   | `create_call_log(payload)`                        | Store transcript, summary, sentiment, intent                          | Yes (key required) |
+| 7   | `handoff_to_human(reason)`                        | Escalate to human; return routing info                                | No                 |
+| 8   | `send_message(template_id, channel, payload)`     | Send template-only SMS or email                                       | Yes (key required) |
+| 9   | `cancel_appointment(appointment_id, reason)`      | Cancel an existing appointment, release the slot, stop reminder chain | Yes (key required) |
 
-**Why tool 9 exists:** Without `cancel_appointment`, a caller rescheduling their appointment forces the agent to call `book_appointment` for the new slot while leaving the original appointment active in the database. The `EXCLUDE` constraint only prevents *overlapping* slots — it does not prevent one contact holding two distinct non-overlapping appointments. Ghost bookings accumulate, availability calculations become wrong, and calendar sync creates phantom events. The cancel tool atomically marks the old slot cancelled and stops its reminder workflow chain before or after booking the new slot.
+**Why tool 9 exists:** Without `cancel_appointment`, a caller rescheduling their appointment forces the agent to call `book_appointment` for the new slot while leaving the original appointment active in the database. The `EXCLUDE` constraint only prevents _overlapping_ slots — it does not prevent one contact holding two distinct non-overlapping appointments. Ghost bookings accumulate, availability calculations become wrong, and calendar sync creates phantom events. The cancel tool atomically marks the old slot cancelled and stops its reminder workflow chain before or after booking the new slot.
 
 ### 7.1 Standard response schema
 
@@ -336,7 +348,9 @@ Every tool returns:
   "status": "success | fail | conflict | not_eligible",
   "next_action": "offer_slots | ask_zip | escalate | confirm | decline_politely | end_call",
   "instructions": "Human-readable instruction the agent reads or paraphrases",
-  "data": { /* tool-specific */ }
+  "data": {
+    /* tool-specific */
+  }
 }
 ```
 
@@ -357,6 +371,7 @@ const idempotencyKey = `${retellCallId}:${toolName}`;
 `retellCallId` is the unique call identifier Retell injects into every webhook, including retries of the same call. This value is guaranteed unique per call by Retell. **Verify the exact field name against current Retell docs at integration time** and document what you confirmed in a code comment.
 
 The server then:
+
 1. Looks up the key in `idempotency_keys`.
 2. If found and not expired, returns the cached response without re-executing.
 3. If not found, executes, stores `(key, response, tenant_id)` with `expires_at = NOW() + 24h`, returns response.
@@ -400,6 +415,7 @@ Phase-1 implementation backs this with Google Calendar. Future implementations (
 ### 8.3 Business-hour and buffer logic
 
 Availability calculation applies, in order:
+
 1. Filter by `business_hours` for the requested day-of-week.
 2. Subtract `holiday_closures`.
 3. Subtract existing `appointments` plus `services.buffer_minutes` on each side.
@@ -417,6 +433,7 @@ All rules are server-side. The agent cannot relax them.
 Stored in `message_templates` per tenant, keyed by `(tenant_id, slug, channel)`. Body uses `{{variable}}` syntax. No freeform agent-composed messages — ever.
 
 Required templates for the capstone:
+
 - `confirmation_sms` — sent immediately after booking
 - `reminder_24h_sms` — fired by workflow runner
 - `reminder_2h_sms` — fired by workflow runner
@@ -455,8 +472,8 @@ Stored in `workflows.steps` as JSON:
   "trigger": "appointment_booked",
   "steps": [
     { "delay": "T-24h", "channel": "sms", "template_id": "reminder_24h_sms" },
-    { "delay": "T-2h",  "channel": "sms", "template_id": "reminder_2h_sms" },
-    { "delay": "T+2h",  "channel": "sms", "template_id": "review_request_sms" }
+    { "delay": "T-2h", "channel": "sms", "template_id": "reminder_2h_sms" },
+    { "delay": "T+2h", "channel": "sms", "template_id": "review_request_sms" }
   ],
   "stop_conditions": ["appointment_canceled", "appointment_no_show"]
 }
@@ -494,14 +511,15 @@ Tool: `rag_query(tenant_id, query, context)` — internal, called by the voice a
 
 ### 11.3 Confidence gating
 
-| Result | Agent behavior |
-|---|---|
-| ≥1 chunk above threshold | Use chunk content, respect metadata constraints |
-| All below threshold | "Let me have a technician confirm that for you." Create a callback task. |
-| Pricing question, no `APPROVED_PRICING` chunk | "I'd need to have our team provide a specific quote." |
-| Out-of-scope service | Treat as inquiry only — gather contact info, do not book |
+| Result                                        | Agent behavior                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| ≥1 chunk above threshold                      | Use chunk content, respect metadata constraints                          |
+| All below threshold                           | "Let me have a technician confirm that for you." Create a callback task. |
+| Pricing question, no `APPROVED_PRICING` chunk | "I'd need to have our team provide a specific quote."                    |
+| Out-of-scope service                          | Treat as inquiry only — gather contact info, do not book                 |
 
 Metadata tags supported in v1:
+
 - `APPROVED_PRICING` — agent may quote price ranges
 - `POLICY` — agent may state policy verbatim (paraphrased)
 - `DO_NOT_SAY` — explicit content the agent must never claim
@@ -514,6 +532,7 @@ Metadata tags supported in v1:
 ### 12.1 Dashboard users
 
 Supabase Auth via email/password or magic link. On login, server-side middleware:
+
 1. Verifies JWT.
 2. Looks up `tenant_users` row by `auth.uid()`.
 3. Injects `tenant_id` and `role` into the JWT custom claim.
@@ -537,13 +556,13 @@ Not user-authenticated. HMAC signature verification only (see §7.3). The endpoi
 
 ### 13.1 Voice tool endpoints
 
-| Error class | HTTP | Response shape | Logged? |
-|---|---|---|---|
-| Invalid signature | 401 | `{error: "unauthorized"}` | Yes, `audit_events` |
-| Validation error (Zod) | 400 | `{status: "fail", instructions: "..."}` | Yes |
-| DB constraint violation (overlap) | 200 | `{status: "conflict", next_action: "offer_slots", data: [...]}` | Yes |
-| External API failure (Calendar/Twilio) | 200 | `{status: "success", data: {sync_status: "pending"}}` | Yes |
-| Unknown error | 200 | `{status: "fail", next_action: "escalate"}` | Yes, full stack trace |
+| Error class                            | HTTP | Response shape                                                  | Logged?               |
+| -------------------------------------- | ---- | --------------------------------------------------------------- | --------------------- |
+| Invalid signature                      | 401  | `{error: "unauthorized"}`                                       | Yes, `audit_events`   |
+| Validation error (Zod)                 | 400  | `{status: "fail", instructions: "..."}`                         | Yes                   |
+| DB constraint violation (overlap)      | 200  | `{status: "conflict", next_action: "offer_slots", data: [...]}` | Yes                   |
+| External API failure (Calendar/Twilio) | 200  | `{status: "success", data: {sync_status: "pending"}}`           | Yes                   |
+| Unknown error                          | 200  | `{status: "fail", next_action: "escalate"}`                     | Yes, full stack trace |
 
 Voice endpoints return 200 with a `status` field for almost everything because Retell treats non-200 as a tool error and may retry aggressively. The agent reads `status` to decide what to say.
 
@@ -557,13 +576,13 @@ All errors caught and stored in `scheduled_jobs.last_error`. After max retries, 
 
 ### 13.4 External API failures
 
-| External system | Failure handling |
-|---|---|
-| Google Calendar | Mark appointment `sync_status = 'sync_failed'`, never tell the caller it's confirmed externally, retry via `/api/cron/calendar-sync` |
-| Twilio | Retry with backoff via workflow runner; after 3 attempts, mark message failed, create admin task |
-| Gemini embeddings | RAG ingest fails on chunk; entire upload retries; partial success allowed |
-| Retell webhook to us | Retell retries; idempotency key prevents duplicates |
-| Our outbound to Retell | Not applicable — Retell calls us, not the other way |
+| External system        | Failure handling                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Google Calendar        | Mark appointment `sync_status = 'sync_failed'`, never tell the caller it's confirmed externally, retry via `/api/cron/calendar-sync` |
+| Twilio                 | Retry with backoff via workflow runner; after 3 attempts, mark message failed, create admin task                                     |
+| Gemini embeddings      | RAG ingest fails on chunk; entire upload retries; partial success allowed                                                            |
+| Retell webhook to us   | Retell retries; idempotency key prevents duplicates                                                                                  |
+| Our outbound to Retell | Not applicable — Retell calls us, not the other way                                                                                  |
 
 ---
 
@@ -572,6 +591,7 @@ All errors caught and stored in `scheduled_jobs.last_error`. After max retries, 
 ### 14.1 Audit log
 
 Every state-changing operation writes to `audit_events`:
+
 - `actor` — `'ai_agent'`, `'system'`, `'user:<uuid>'`, or `'security'`
 - `action` — verb-style (`booking.created`, `lead.updated`, `webhook.signature_failed`)
 - `entity_type`, `entity_id`
@@ -587,6 +607,7 @@ Every server-side log line includes `tenant_id`, `call_id` (when available), `tr
 ### 14.3 Metrics for the dashboard
 
 These ship in the admin dashboard's "System health" view:
+
 - Calls answered today
 - Booking success rate (booked / total calls)
 - Tool error rate per endpoint (last 24h)
@@ -637,21 +658,21 @@ If the result is non-empty, deployment fails.
 
 ## 16. Edge cases that must be handled
 
-| Edge case | Required handling |
-|---|---|
-| Caller asks for a human | `handoff_to_human('caller_requested')` immediately, no friction |
-| Bad audio / repeated misunderstandings | `send_message('sms_fallback', ...)`, then end call gracefully |
-| Out-of-service-area caller | Polite decline; if `tenant_settings.referral_message` is set, offer it |
-| After-hours call | Apply `tenant_settings.after_hours_policy` — `'capture_callback'` captures lead and promises callback; `'escalate_emergency_only'` only escalates if urgency=emergency |
-| Caller wants to reschedule | Agent calls `cancel_appointment` on the existing appointment, then calls `get_availability` and `book_appointment` for the new slot. Never leave two active appointments for the same caller. |
-| Caller wants to cancel | `cancel_appointment(appointment_id, reason)` marks status='cancelled', enqueues a calendar DELETE job, and stops all pending reminder jobs for that workflow chain. |
-| Two callers booking the same slot simultaneously | One succeeds, the other gets `{status: "conflict"}` and is offered the next slot |
-| Caller books a service with `is_inquiry_only = true` | `get_availability` must not return slots for this service. Agent gathers contact info and creates a lead for staff callback. |
-| Retell sends the same webhook twice | Idempotency key (server-derived from call_id + tool_name) returns cached response; no duplicate state |
-| Google Calendar API returns 500 | Appointment exists in DB with `sync_status = 'sync_failed'`, caller hears "reserved, team will confirm" |
-| RAG retrieval below threshold | Agent says "let me have a technician confirm," creates a callback task |
-| Blocked customer calls | `lookup_customer` returns `do_not_book = true`; agent ends call politely |
-| Call-recording consent (state-dependent) | Disabled by default (`recording_enabled = false`), configurable per tenant; tenant takes legal responsibility |
+| Edge case                                            | Required handling                                                                                                                                                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caller asks for a human                              | `handoff_to_human('caller_requested')` immediately, no friction                                                                                                                               |
+| Bad audio / repeated misunderstandings               | `send_message('sms_fallback', ...)`, then end call gracefully                                                                                                                                 |
+| Out-of-service-area caller                           | Polite decline; if `tenant_settings.referral_message` is set, offer it                                                                                                                        |
+| After-hours call                                     | Apply `tenant_settings.after_hours_policy` — `'capture_callback'` captures lead and promises callback; `'escalate_emergency_only'` only escalates if urgency=emergency                        |
+| Caller wants to reschedule                           | Agent calls `cancel_appointment` on the existing appointment, then calls `get_availability` and `book_appointment` for the new slot. Never leave two active appointments for the same caller. |
+| Caller wants to cancel                               | `cancel_appointment(appointment_id, reason)` marks status='cancelled', enqueues a calendar DELETE job, and stops all pending reminder jobs for that workflow chain.                           |
+| Two callers booking the same slot simultaneously     | One succeeds, the other gets `{status: "conflict"}` and is offered the next slot                                                                                                              |
+| Caller books a service with `is_inquiry_only = true` | `get_availability` must not return slots for this service. Agent gathers contact info and creates a lead for staff callback.                                                                  |
+| Retell sends the same webhook twice                  | Idempotency key (server-derived from call_id + tool_name) returns cached response; no duplicate state                                                                                         |
+| Google Calendar API returns 500                      | Appointment exists in DB with `sync_status = 'sync_failed'`, caller hears "reserved, team will confirm"                                                                                       |
+| RAG retrieval below threshold                        | Agent says "let me have a technician confirm," creates a callback task                                                                                                                        |
+| Blocked customer calls                               | `lookup_customer` returns `do_not_book = true`; agent ends call politely                                                                                                                      |
+| Call-recording consent (state-dependent)             | Disabled by default (`recording_enabled = false`), configurable per tenant; tenant takes legal responsibility                                                                                 |
 
 ---
 
@@ -659,35 +680,41 @@ If the result is non-empty, deployment fails.
 
 ### 17.1 Test categories and required coverage
 
-| Category | What | Required for capstone? |
-|---|---|---|
-| Unit tests | Pure functions (validation, template rendering, time math) | Yes — at least the time/availability logic |
-| Integration tests | API endpoints against a real test database | Yes — every voice tool endpoint |
-| RLS tests | Cross-tenant access attempts using JWTs from tenant A reading tenant B | Yes — non-negotiable |
-| Concurrency tests | Parallel `book_appointment` calls for same slot | Yes — proves EXCLUDE works |
-| RAG eval | 20+ in-domain questions + 10+ out-of-scope, measure correct/wrong/deferred | Yes |
-| End-to-end | One scripted simulated call, full flow | Yes — this is the demo |
-| Load tests | Sustained traffic | Nice-to-have, not required |
+| Category          | What                                                                       | Required for capstone?                     |
+| ----------------- | -------------------------------------------------------------------------- | ------------------------------------------ |
+| Unit tests        | Pure functions (validation, template rendering, time math)                 | Yes — at least the time/availability logic |
+| Integration tests | API endpoints against a real test database                                 | Yes — every voice tool endpoint            |
+| RLS tests         | Cross-tenant access attempts using JWTs from tenant A reading tenant B     | Yes — non-negotiable                       |
+| Concurrency tests | Parallel `book_appointment` calls for same slot                            | Yes — proves EXCLUDE works                 |
+| RAG eval          | 20+ in-domain questions + 10+ out-of-scope, measure correct/wrong/deferred | Yes                                        |
+| End-to-end        | One scripted simulated call, full flow                                     | Yes — this is the demo                     |
+| Load tests        | Sustained traffic                                                          | Nice-to-have, not required                 |
 
 ### 17.2 Specific test cases (bare minimum)
 
 **RLS:**
+
 - Tenant A user cannot SELECT, INSERT, UPDATE, or DELETE on tenant B's `leads`, `appointments`, `contacts`, `messages`, `kb_chunks`. One test per table per operation.
 - Service role can access both. Verifies the policy structure works.
 
 **Concurrency:**
+
 - 50 parallel `book_appointment` calls for the same slot. Exactly one succeeds. The other 49 receive `{status: "conflict"}`. No duplicate rows in `appointments`.
 
 **Idempotency:**
+
 - Send the same `book_appointment` webhook twice with the same Retell `call_id` (simulating a Retell retry). Server derives the same idempotency key both times. Second call returns the cached response. `appointments` has one row.
 
 **RAG:**
+
 - Question set of 30: 20 answerable from uploaded docs (hours, services offered, basic pricing), 10 out-of-scope (random factual, off-topic, hostile). Measure: % answered correctly, % correctly deferred, % wrongly answered, % wrongly deferred. Target: <5% wrongly answered.
 
 **Voice tool latency:**
+
 - Each tool endpoint p95 < 200ms under solo load. Measured with a simple benchmark script hitting endpoints with realistic payloads.
 
 **End-to-end demo script:**
+
 - Caller: "My AC is broken." → intake → service area check → availability → slot selection → booking → confirmation SMS arrives. Verify all rows exist: `contacts`, `leads`, `appointments`, `calls`, `call_transcripts`, `messages`, `audit_events`.
 
 ### 17.3 Test infrastructure
@@ -704,11 +731,11 @@ If the result is non-empty, deployment fails.
 
 ### 18.1 Environments
 
-| Env | Purpose | Tenant data |
-|---|---|---|
-| Development | Each developer's machine | Personal seeded test tenant |
-| Staging | Vercel preview deployments per branch | Shared test tenant |
-| Production | Vercel main branch | Real tenant (the demo HVAC business) |
+| Env         | Purpose                               | Tenant data                          |
+| ----------- | ------------------------------------- | ------------------------------------ |
+| Development | Each developer's machine              | Personal seeded test tenant          |
+| Staging     | Vercel preview deployments per branch | Shared test tenant                   |
+| Production  | Vercel main branch                    | Real tenant (the demo HVAC business) |
 
 ### 18.2 Required environment variables
 
@@ -740,13 +767,13 @@ SENTRY_DSN                  (optional)
 
 ## 19. Performance targets
 
-| Metric | Target | Rationale |
-|---|---|---|
-| Voice tool endpoint latency p95 | < 200ms | Conversational flow breaks above this |
-| Booking endpoint p99 | < 500ms | Tolerable; rare contention |
-| Dashboard initial load | < 2s | Standard web app expectation |
-| RAG retrieval | < 300ms p95 | Includes embedding the query |
-| Workflow runner per-batch | < 30s | Vercel serverless timeout limit |
+| Metric                          | Target      | Rationale                             |
+| ------------------------------- | ----------- | ------------------------------------- |
+| Voice tool endpoint latency p95 | < 200ms     | Conversational flow breaks above this |
+| Booking endpoint p99            | < 500ms     | Tolerable; rare contention            |
+| Dashboard initial load          | < 2s        | Standard web app expectation          |
+| RAG retrieval                   | < 300ms p95 | Includes embedding the query          |
+| Workflow runner per-batch       | < 30s       | Vercel serverless timeout limit       |
 
 These are demo-day targets. Production tuning is out of scope.
 
@@ -772,22 +799,22 @@ Everything not explicitly listed in §1.1 or as a "required" item elsewhere in t
 
 Append-only. Each entry: date, decision, alternatives considered, rationale.
 
-| Date | Decision | Alternatives | Rationale |
-|---|---|---|---|
-| 2026-03-12 | Retell over Vapi for voice | Vapi, Bland.ai | Better webhook ergonomics, sub-200ms tool latency, mature transcripts API |
-| 2026-03-12 | Postgres EXCLUDE for booking integrity | App-level locks, distributed locks | DB-level guarantee independent of app bugs |
-| 2026-03-12 | Google Calendar as Phase 1 source of truth | In-house calendar | Real HVAC businesses already use Google; less to build |
-| 2026-03-12 | Cron-based workflow runner | Message queue (QStash, SQS) | Simpler, sufficient for our volume, native to Vercel |
-| 2026-03-12 | OpenAI text-embedding-3-small | Cohere, sentence-transformers | Cost/latency/quality balance; good ecosystem support |
-| 2026-05-08 | Switched to Gemini text-embedding-004 | OpenAI | Team already has Gemini Pro access, saving money and setup time |
-| 2026-05-08 | Server-derived idempotency keys from Retell call_id | Agent-passed step_index | LLMs are not reliable state machines; client-generated idempotency keys are an anti-pattern. Provider-injected ID is guaranteed unique per request and retry. |
-| 2026-05-08 | Added cancel_appointment as tool 9 | No cancel tool; rely on EXCLUDE | EXCLUDE prevents overlapping slots but not a contact holding two distinct non-overlapping appointments. Ghost bookings accumulate on reschedule without an explicit cancel. |
-| 2026-05-08 | Supabase Admin API for RLS test user seeding | Raw SQL UUID inserts | auth.users is managed by Supabase Auth in a private schema. Raw SQL UUIDs create dangling FKs; users cannot sign in. supabase.auth.admin.createUser() mints real authenticatable users. |
-| 2026-05-08 | after_hours_policy as enumerated string on tenant_settings | Free-form text | Availability engine and handoff logic must branch on this value. Undocumented strings cause silent failures. Allowed: 'capture_callback', 'escalate_emergency_only'. |
-| 2026-05-08 | timezone on tenants table | timezone on tenant_settings or absent | business_hours stores TIME with no tz. Without a tenant timezone, UTC call timestamps cannot be correctly compared to local business hours. |
-| 2026-05-08 | retell_agent_id and twilio_phone_number on tenant_settings | Not documented | Retell needs an agent ID to route calls; Twilio needs a from-number per tenant. Both are operationally required but were missing from the schema. |
-| 2026-05-08 | is_inquiry_only on services table | RAG chunk tag only | INQUIRY_ONLY RAG tag controls what the agent says, but the booking system also needs to know not to offer slots. Without this flag the availability tool returns slots for inquiry-only services. |
-| 2026-05-08 | Vercel Cron auth via Authorization: Bearer header | Custom x-cron-secret header | Vercel injects the secret as a standard Authorization Bearer header. Using a custom header causes silent 401s in production. |
+| Date       | Decision                                                   | Alternatives                          | Rationale                                                                                                                                                                                         |
+| ---------- | ---------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-03-12 | Retell over Vapi for voice                                 | Vapi, Bland.ai                        | Better webhook ergonomics, sub-200ms tool latency, mature transcripts API                                                                                                                         |
+| 2026-03-12 | Postgres EXCLUDE for booking integrity                     | App-level locks, distributed locks    | DB-level guarantee independent of app bugs                                                                                                                                                        |
+| 2026-03-12 | Google Calendar as Phase 1 source of truth                 | In-house calendar                     | Real HVAC businesses already use Google; less to build                                                                                                                                            |
+| 2026-03-12 | Cron-based workflow runner                                 | Message queue (QStash, SQS)           | Simpler, sufficient for our volume, native to Vercel                                                                                                                                              |
+| 2026-03-12 | OpenAI text-embedding-3-small                              | Cohere, sentence-transformers         | Cost/latency/quality balance; good ecosystem support                                                                                                                                              |
+| 2026-05-08 | Switched to Gemini text-embedding-004                      | OpenAI                                | Team already has Gemini Pro access, saving money and setup time                                                                                                                                   |
+| 2026-05-08 | Server-derived idempotency keys from Retell call_id        | Agent-passed step_index               | LLMs are not reliable state machines; client-generated idempotency keys are an anti-pattern. Provider-injected ID is guaranteed unique per request and retry.                                     |
+| 2026-05-08 | Added cancel_appointment as tool 9                         | No cancel tool; rely on EXCLUDE       | EXCLUDE prevents overlapping slots but not a contact holding two distinct non-overlapping appointments. Ghost bookings accumulate on reschedule without an explicit cancel.                       |
+| 2026-05-08 | Supabase Admin API for RLS test user seeding               | Raw SQL UUID inserts                  | auth.users is managed by Supabase Auth in a private schema. Raw SQL UUIDs create dangling FKs; users cannot sign in. supabase.auth.admin.createUser() mints real authenticatable users.           |
+| 2026-05-08 | after_hours_policy as enumerated string on tenant_settings | Free-form text                        | Availability engine and handoff logic must branch on this value. Undocumented strings cause silent failures. Allowed: 'capture_callback', 'escalate_emergency_only'.                              |
+| 2026-05-08 | timezone on tenants table                                  | timezone on tenant_settings or absent | business_hours stores TIME with no tz. Without a tenant timezone, UTC call timestamps cannot be correctly compared to local business hours.                                                       |
+| 2026-05-08 | retell_agent_id and twilio_phone_number on tenant_settings | Not documented                        | Retell needs an agent ID to route calls; Twilio needs a from-number per tenant. Both are operationally required but were missing from the schema.                                                 |
+| 2026-05-08 | is_inquiry_only on services table                          | RAG chunk tag only                    | INQUIRY_ONLY RAG tag controls what the agent says, but the booking system also needs to know not to offer slots. Without this flag the availability tool returns slots for inquiry-only services. |
+| 2026-05-08 | Vercel Cron auth via Authorization: Bearer header          | Custom x-cron-secret header           | Vercel injects the secret as a standard Authorization Bearer header. Using a custom header causes silent 401s in production.                                                                      |
 
 Add new rows as decisions evolve. Never delete a row — strikethrough and add a replacement.
 
@@ -795,19 +822,19 @@ Add new rows as decisions evolve. Never delete a row — strikethrough and add a
 
 ## 22. Glossary
 
-| Term | Meaning |
-|---|---|
-| Tenant | An independent business using the platform (e.g., one HVAC company) |
-| Lead | A pre-customer opportunity captured during intake |
-| Job | A work order tied to a lead |
-| Appointment | A scheduled time slot for a job |
-| Tool | A server endpoint the voice agent can invoke |
-| Workflow run | An instance of a workflow attached to a specific entity |
-| Scheduled job | A pending background task (reminder, message send) |
-| Idempotency key | A unique identifier preventing duplicate execution of mutating operations |
-| RLS | Row-Level Security — Postgres feature for per-row access control |
-| RAG | Retrieval-Augmented Generation — retrieving content to ground the agent's responses |
+| Term            | Meaning                                                                             |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Tenant          | An independent business using the platform (e.g., one HVAC company)                 |
+| Lead            | A pre-customer opportunity captured during intake                                   |
+| Job             | A work order tied to a lead                                                         |
+| Appointment     | A scheduled time slot for a job                                                     |
+| Tool            | A server endpoint the voice agent can invoke                                        |
+| Workflow run    | An instance of a workflow attached to a specific entity                             |
+| Scheduled job   | A pending background task (reminder, message send)                                  |
+| Idempotency key | A unique identifier preventing duplicate execution of mutating operations           |
+| RLS             | Row-Level Security — Postgres feature for per-row access control                    |
+| RAG             | Retrieval-Augmented Generation — retrieving content to ground the agent's responses |
 
 ---
 
-*End of spec.*
+_End of spec._
