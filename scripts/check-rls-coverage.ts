@@ -50,9 +50,7 @@ async function main(): Promise<void> {
     for (const row of missing) {
       console.log(`  ${R}→${Z} ${row.tablename}`);
     }
-    console.log(
-      `\nFix: ALTER TABLE public.<tablename> ENABLE ROW LEVEL SECURITY;\n`,
-    );
+    console.log(`\nFix: ALTER TABLE public.<tablename> ENABLE ROW LEVEL SECURITY;\n`);
     process.exit(1);
   } finally {
     await sql.end();
