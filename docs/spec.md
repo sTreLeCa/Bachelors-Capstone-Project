@@ -105,6 +105,7 @@ The system is "done" when:
 /api/voice/tool/create-call-log
 /api/voice/tool/handoff-to-human
 /api/voice/tool/send-message
+/api/voice/tool/cancel-appointment
 /api/webhooks/retell-post-call
 /api/webhooks/twilio-inbound-sms
 /api/cron/workflow-runner
