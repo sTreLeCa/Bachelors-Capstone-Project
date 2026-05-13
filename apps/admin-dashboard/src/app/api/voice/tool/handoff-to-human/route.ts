@@ -24,9 +24,8 @@ export const POST = withVoiceTool(
       .eq('tenant_id', ctx.tenantId)
       .maybeSingle();
 
-    const rules = (settingsData as { escalation_rules: unknown } | null)?.escalation_rules as
-      | EscalationRules
-      | undefined;
+    const rules = (settingsData as { escalation_rules: unknown } | null)
+      ?.escalation_rules as EscalationRules | undefined;
 
     const transferNumber = rules?.escalation_phone ?? null;
 
