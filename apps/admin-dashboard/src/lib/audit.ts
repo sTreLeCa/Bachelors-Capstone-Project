@@ -13,7 +13,8 @@ interface AuditParams {
 
 export async function writeAudit(params: AuditParams): Promise<void> {
   const db = getServiceClient();
-  await db.from('audit_events').insert({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (db.from('audit_events') as any).insert({
     tenant_id: params.tenant_id,
     actor: params.actor,
     action: params.action,
