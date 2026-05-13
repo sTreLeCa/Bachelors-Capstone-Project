@@ -1,93 +1,157 @@
+import crypto from 'crypto';
+import type { ZodType } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyRetellSignature } from '@repo/retell';
-import { checkIdempotency, saveIdempotency } from '@repo/retell';
-import type { VoiceToolResponse } from '@repo/core';
-import { writeAudit } from './audit';
+import { verifyRetellSignature, withIdempotency } from '@repo/retell';
+import { writeAudit, buildFail, type ToolResponse } from '@repo/core';
+import { createServiceClient } from '@repo/db';
 
-const WEBHOOK_SECRET = process.env['RETELL_WEBHOOK_SECRET'] ?? '';
+export interface VoiceToolContext {
+  tenantId: string;
+  callId: string;
+  traceId: string;
+}
 
-// Wraps every voice tool route: HMAC check → idempotency check → handler → idempotency save.
-// Returns 200 for almost all errors (Retell retries on non-200 aggressively).
-export async function handleVoiceTool<T>(
-  req: NextRequest,
+/**
+ * Higher-order function that wraps a voice tool route handler with:
+ *   1. HMAC-SHA256 signature verification (401 on failure)
+ *   2. JSON parse + Zod schema validation (200 + fail on error)
+ *   3. Server-side idempotency key derivation:
+ *        const retellCallId = body.call?.call_id ?? body.call_id
+ *        const idempotencyKey = `${retellCallId}:${toolName}`
+ *      IMPORTANT: the AI agent does NOT pass an idempotency_key field —
+ *      the key is entirely server-derived from Retell's guaranteed-unique
+ *      call identifier. Verify the exact field name against current Retell
+ *      webhook docs at integration time:
+ *      https://docs.retellai.com/api-references/webhook
+ *   4. Optional idempotency (skipped for read-only tools)
+ *   5. Audit event write on every invocation
+ *   6. Uncaught errors → 200 + fail + escalate + full stack in audit
+ *
+ * Voice endpoints return HTTP 200 for almost all errors because Retell
+ * retries aggressively on non-200 responses (spec §13.1).
+ *
+ * @param toolName  - Snake-case tool name, used in audit logs and idempotency key
+ * @param schema    - Zod schema that validates the tool arguments from the webhook body
+ * @param handler   - Business logic; receives validated args and request context
+ * @param options   - { idempotent: true } for mutating tools (spec §7)
+ */
+export function withVoiceTool<T>(
   toolName: string,
-  idempotencyKey: string | undefined,
-  handler: (body: T) => Promise<VoiceToolResponse>,
-): Promise<NextResponse> {
-  const rawBody = await req.text();
+  schema: ZodType<T>,
+  handler: (args: T, ctx: VoiceToolContext) => Promise<ToolResponse>,
+  options: { idempotent?: boolean } = {},
+): (req: NextRequest) => Promise<NextResponse> {
+  return async (req: NextRequest): Promise<NextResponse> => {
+    const rawBody = await req.text();
+    const traceId = crypto.randomUUID();
 
-  // 1. HMAC verification — return 401 on failure (intentional: prevents replay of bad requests)
-  const sig = req.headers.get('x-retell-signature');
-  const valid = await verifyRetellSignature(rawBody, sig, WEBHOOK_SECRET);
-  if (!valid) {
-    await writeAudit({
-      tenant_id: null,
-      actor: 'security',
-      action: 'webhook.signature_failed',
-      metadata: { tool: toolName, sig },
+    // ── 1. HMAC signature verification ────────────────────────────────────────
+    const sig = req.headers.get('x-retell-signature');
+    if (!verifyRetellSignature(rawBody, sig, process.env['RETELL_WEBHOOK_SECRET'] ?? '')) {
+      // Service client not yet in scope — use a one-off instance for the audit.
+      await writeAudit(createServiceClient(), {
+        tenant_id: null,
+        actor: 'security',
+        action: 'webhook.signature_failed',
+        metadata: { tool: toolName },
+        trace_id: traceId,
+      });
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+
+    // ── 2. JSON parse ──────────────────────────────────────────────────────────
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(buildFail('Request body is not valid JSON.', 'escalate'), {
+        status: 200,
+      });
+    }
+
+    // ── 3. Extract Retell call identifier (server-derives idempotency key) ────
+    // Retell webhook shape (verify field names against Retell docs at integration time):
+    //   { call: { call_id: "...", metadata: { tenant_id: "..." } }, args: {...} }
+    // The "call.call_id" path is the current documented field as of Retell API v2.
+    // The flat "call_id" fallback covers older payload shapes.
+    const callObj = payload['call'] as Record<string, unknown> | undefined;
+    const retellCallId = (callObj?.['call_id'] ?? payload['call_id']) as string | undefined;
+
+    // tenant_id is injected by Retell as a dynamic variable (spec §6.2 decision 2026-05-08).
+    // Verify exact path against Retell webhook docs at integration time.
+    const metadata = callObj?.['metadata'] as Record<string, unknown> | undefined;
+    const tenantId = (metadata?.['tenant_id'] ?? payload['tenant_id']) as string | undefined;
+
+    if (!tenantId) {
+      return NextResponse.json(buildFail('Missing tenant_id in webhook payload.', 'escalate'), {
+        status: 200,
+      });
+    }
+
+    const db = createServiceClient(); // bypasses RLS — all queries below filter by tenantId
+
+    // ── 4. Zod validation on tool arguments ───────────────────────────────────
+    // Retell places tool arguments in an "args" field; fallback to full payload
+    // for compatibility. Verify field name against Retell docs at integration time.
+    const toolArgs: unknown = payload['args'] ?? payload;
+    const parsed = schema.safeParse(toolArgs);
+    if (!parsed.success) {
+      await writeAudit(db, {
+        tenant_id: tenantId,
+        actor: 'ai_agent',
+        action: `${toolName}.validation_failed`,
+        metadata: { errors: parsed.error.flatten() },
+        trace_id: traceId,
+        call_id: retellCallId,
+      });
+      return NextResponse.json(buildFail('Invalid tool arguments.', 'escalate'), { status: 200 });
+    }
+
+    const ctx: VoiceToolContext = { tenantId, callId: retellCallId ?? '', traceId };
+
+    // ── 5. Execute (with optional idempotency) ─────────────────────────────────
+    let response: ToolResponse;
+    try {
+      if (options.idempotent && retellCallId) {
+        const idempotencyKey = `${retellCallId}:${toolName}`;
+        const { result, cached } = await withIdempotency(db, idempotencyKey, tenantId, () =>
+          handler(parsed.data, ctx),
+        );
+        if (cached) {
+          // Cached response already had its audit written on first execution.
+          return NextResponse.json(result, { status: 200 });
+        }
+        response = result;
+      } else {
+        response = await handler(parsed.data, ctx);
+      }
+    } catch (err) {
+      const stack = err instanceof Error ? err.stack : String(err);
+      console.log(JSON.stringify({ level: 'error', tool: toolName, traceId, stack }));
+      await writeAudit(db, {
+        tenant_id: tenantId,
+        actor: 'system',
+        action: `${toolName}.error`,
+        metadata: { stack },
+        trace_id: traceId,
+        call_id: retellCallId,
+      });
+      return NextResponse.json(
+        buildFail('An unexpected error occurred. Transferring you now.', 'escalate'),
+        { status: 200 },
+      );
+    }
+
+    // ── 6. Audit the invocation result ────────────────────────────────────────
+    await writeAudit(db, {
+      tenant_id: tenantId,
+      actor: 'ai_agent',
+      action: `${toolName}.invoked`,
+      metadata: { status: response.status },
+      trace_id: traceId,
+      call_id: retellCallId,
     });
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  }
 
-  let body: T;
-  try {
-    body = JSON.parse(rawBody) as T;
-  } catch {
-    return NextResponse.json(voiceFail('Request body is not valid JSON', 'escalate'), {
-      status: 200,
-    });
-  }
-
-  // 2. Idempotency check for mutating tools
-  if (idempotencyKey) {
-    const cached = await checkIdempotency(idempotencyKey);
-    if (cached) return NextResponse.json(cached, { status: 200 });
-  }
-
-  // 3. Execute
-  let response: VoiceToolResponse;
-  try {
-    response = await handler(body);
-  } catch (err) {
-    const stack = err instanceof Error ? err.stack : String(err);
-    console.log(JSON.stringify({ level: 'error', tool: toolName, error: stack }));
-    response = voiceFail('An unexpected error occurred. Transferring you now.', 'escalate');
-  }
-
-  // 4. Cache response for mutating tools
-  if (idempotencyKey) {
-    await saveIdempotency(idempotencyKey, response);
-  }
-
-  return NextResponse.json(response, { status: 200 });
-}
-
-export function voiceOk(
-  instructions: string,
-  nextAction: VoiceToolResponse['next_action'],
-  data: Record<string, unknown> = {},
-): VoiceToolResponse {
-  return { status: 'success', next_action: nextAction, instructions, data };
-}
-
-export function voiceFail(
-  instructions: string,
-  nextAction: VoiceToolResponse['next_action'],
-  data: Record<string, unknown> = {},
-): VoiceToolResponse {
-  return { status: 'fail', next_action: nextAction, instructions, data };
-}
-
-export function voiceConflict(
-  instructions: string,
-  data: Record<string, unknown> = {},
-): VoiceToolResponse {
-  return { status: 'conflict', next_action: 'offer_slots', instructions, data };
-}
-
-export function voiceNotEligible(
-  instructions: string,
-  data: Record<string, unknown> = {},
-): VoiceToolResponse {
-  return { status: 'not_eligible', next_action: 'decline_politely', instructions, data };
+    return NextResponse.json(response, { status: 200 });
+  };
 }
