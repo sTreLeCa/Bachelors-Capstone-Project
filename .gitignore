@@ -32,6 +32,9 @@ Thumbs.db
 # Claude Code internal settings
 .claude/
 
+# Scratch / one-off debugging scripts
+scripts/test-webhook.ts
+
 # Supabase local state
 supabase/.temp/
 supabase/.branches/
