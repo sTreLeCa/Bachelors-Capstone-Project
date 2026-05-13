@@ -54,13 +54,21 @@ export const BookAppointmentInput = z.object({
 export type BookAppointmentInput = z.infer<typeof BookAppointmentInput>;
 
 // ── Tool 6: create_call_log ────────────────────────────────────────────────────
-// No idempotency_key — server-derived.
+// No idempotency_key — server-derived from Retell call_id (spec §7.2).
+// call_id is NOT in args — it comes from ctx.callId (the Retell call body).
+export const SpeakerTurnSchema = z.object({
+  speaker: z.string().max(50),
+  text: z.string(),
+});
+export type SpeakerTurn = z.infer<typeof SpeakerTurnSchema>;
+
 export const CreateCallLogInput = z.object({
-  call_id: z.string().min(1).max(200),
-  transcript: z.string().optional(),
+  transcript_text: z.string().optional(),
+  speaker_turns: z.array(SpeakerTurnSchema).optional(),
   summary: z.string().max(2000).optional(),
   sentiment: z.string().max(50).optional(),
   intent: z.string().max(200).optional(),
+  outcome: z.string().max(100).optional(),
   duration_seconds: z.number().int().min(0).optional(),
 });
 export type CreateCallLogInput = z.infer<typeof CreateCallLogInput>;
@@ -73,8 +81,10 @@ export type HandoffToHumanInput = z.infer<typeof HandoffToHumanInput>;
 
 // ── Tool 8: send_message ───────────────────────────────────────────────────────
 // No idempotency_key — server-derived.
+// template_id is the template slug (not a UUID); looked up by (tenant_id, slug, channel).
 // payload values must be strings only — no arbitrary objects.
 export const SendMessageInput = z.object({
+  contact_id: z.string().uuid(),
   template_id: z.string().min(1).max(200),
   channel: z.enum(MESSAGE_CHANNELS),
   payload: z.record(z.string()),
