@@ -46,11 +46,10 @@ export type CreateOrUpdateLeadInput = z.infer<typeof CreateOrUpdateLeadInput>;
 // ── Tool 5: book_appointment ───────────────────────────────────────────────────
 // No idempotency_key — server-derived.
 export const BookAppointmentInput = z.object({
-  contact_id: z.string().uuid(),
-  lead_id: z.string().uuid().optional(),
-  service_id: z.string().uuid(),
-  start_time: z.string().datetime({ offset: true }),
-  end_time: z.string().datetime({ offset: true }),
+  slot_id: z.string().min(1),
+  lead_id: z.string().uuid(),
+  job_type: z.string().min(1).max(100),
+  notes: z.string().max(2000).optional(),
 });
 export type BookAppointmentInput = z.infer<typeof BookAppointmentInput>;
 

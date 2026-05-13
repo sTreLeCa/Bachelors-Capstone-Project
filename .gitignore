@@ -34,6 +34,7 @@ Thumbs.db
 
 # Scratch / one-off debugging scripts
 scripts/test-webhook.ts
+test-voice-tools.ps1
 
 # Supabase local state
 supabase/.temp/
