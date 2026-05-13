@@ -64,14 +64,14 @@ function makeDb(
   const areaEqTenant = vi.fn().mockReturnValue({ eq: areaEqZip });
   const areaSelect = vi.fn().mockReturnValue({ eq: areaEqTenant });
 
-  // tenants: .select().eq('id').maybeSingle()
+  // tenant_settings: .select().eq('tenant_id').maybeSingle()
   const tenantMaybeSingle = vi.fn().mockResolvedValue({ data: tenantRow });
   const tenantEq = vi.fn().mockReturnValue({ maybeSingle: tenantMaybeSingle });
   const tenantSelect = vi.fn().mockReturnValue({ eq: tenantEq });
 
   const from = vi.fn().mockImplementation((table: string) => {
     if (table === 'service_areas') return { select: areaSelect };
-    if (table === 'tenants') return { select: tenantSelect };
+    if (table === 'tenant_settings') return { select: tenantSelect };
     return {};
   });
 

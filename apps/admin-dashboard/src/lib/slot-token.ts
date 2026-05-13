@@ -4,26 +4,39 @@ function secret(): string {
   return process.env['SLOT_SIGNING_SECRET'] ?? process.env['RETELL_WEBHOOK_SECRET'] ?? '';
 }
 
-/**
- * Returns a hex HMAC-SHA256 of `tenantId|start|end` using SLOT_SIGNING_SECRET.
- * Used by get-availability to mint slot tokens and by book-appointment to verify them.
- */
 export function signSlotId(tenantId: string, start: string, end: string): string {
-  return crypto.createHmac('sha256', secret()).update(`${tenantId}|${start}|${end}`).digest('hex');
+  const payload = Buffer.from(JSON.stringify({ t: tenantId, s: start, e: end })).toString(
+    'base64url',
+  );
+  const sig = crypto.createHmac('sha256', secret()).update(payload).digest('hex');
+  return `${payload}.${sig}`;
 }
 
 export function verifySlotId(
   slotId: string,
   tenantId: string,
-  start: string,
-  end: string,
-): boolean {
+): { valid: true; start: string; end: string } | { valid: false } {
   try {
-    const expected = Buffer.from(signSlotId(tenantId, start, end), 'hex');
-    const actual = Buffer.from(slotId, 'hex');
-    if (actual.length !== expected.length) return false;
-    return crypto.timingSafeEqual(actual, expected);
+    const dot = slotId.lastIndexOf('.');
+    if (dot === -1) return { valid: false };
+    const payload = slotId.slice(0, dot);
+    const sig = slotId.slice(dot + 1);
+
+    const expectedHex = crypto.createHmac('sha256', secret()).update(payload).digest('hex');
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    const actualBuf = Buffer.from(sig, 'hex');
+    if (actualBuf.length !== expectedBuf.length) return { valid: false };
+    if (!crypto.timingSafeEqual(actualBuf, expectedBuf)) return { valid: false };
+
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      t: string;
+      s: string;
+      e: string;
+    };
+    if (parsed.t !== tenantId) return { valid: false };
+
+    return { valid: true, start: parsed.s, end: parsed.e };
   } catch {
-    return false;
+    return { valid: false };
   }
 }

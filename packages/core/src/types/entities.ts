@@ -59,6 +59,7 @@ export interface Appointment {
   end_time: string;
   status: AppointmentStatus;
   sync_status: SyncStatus;
+  notes: string | null;
   created_at: string;
 }
 

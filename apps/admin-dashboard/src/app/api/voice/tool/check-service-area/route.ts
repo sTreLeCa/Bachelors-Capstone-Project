@@ -23,14 +23,14 @@ export const POST = withVoiceTool(
       );
     }
 
-    // Out of service area — fetch referral message if the tenant has one configured
-    const { data: tenant } = await db
-      .from('tenants')
+    // Out of service area — fetch referral message from tenant_settings if configured
+    const { data: settings } = await db
+      .from('tenant_settings')
       .select('referral_message')
-      .eq('id', ctx.tenantId)
+      .eq('tenant_id', ctx.tenantId)
       .maybeSingle();
 
-    const referralMessage = (tenant?.referral_message as string | null | undefined) ?? null;
+    const referralMessage = (settings?.referral_message as string | null | undefined) ?? null;
 
     return {
       status: 'not_eligible' as const,
