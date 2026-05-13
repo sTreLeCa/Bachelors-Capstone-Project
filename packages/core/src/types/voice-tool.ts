@@ -5,6 +5,7 @@ export type NextAction =
   | 'ask_zip'
   | 'escalate'
   | 'confirm'
+  | 'continue_intake'
   | 'decline_politely'
   | 'end_call';
 

@@ -22,6 +22,7 @@ export interface Tenant {
   name: string;
   slug: string;
   timezone: string; // IANA tz, e.g. "America/Chicago"
+  referral_message: string | null;
   created_at: string;
 }
 
