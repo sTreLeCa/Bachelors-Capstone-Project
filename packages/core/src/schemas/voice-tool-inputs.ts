@@ -33,8 +33,9 @@ export type GetAvailabilityInput = z.infer<typeof GetAvailabilityInput>;
 // ── Tool 4: create_or_update_lead ─────────────────────────────────────────────
 // No idempotency_key — key is server-derived from Retell call_id (spec §7.2).
 export const CreateOrUpdateLeadInput = z.object({
-  contact_id: z.string().uuid().optional(),
-  name: z.string().min(1).max(200),
+  phone: z.string().min(1).max(30),
+  full_name: z.string().min(1).max(200).optional(),
+  address: z.string().min(1).max(500).optional(),
   problem: z.string().min(1).max(2000),
   urgency: z.enum(URGENCY_LEVELS),
   sentiment: z.string().max(50).optional(),

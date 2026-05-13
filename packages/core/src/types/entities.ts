@@ -30,8 +30,8 @@ export interface Contact {
   id: string;
   tenant_id: string;
   phone_number: string; // E.164
-  first_name: string | null;
-  last_name: string | null;
+  full_name: string | null;
+  address: string | null;
   email: string | null;
   do_not_book: boolean;
   created_at: string;
