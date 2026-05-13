@@ -12,6 +12,7 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:rls": "tsx scripts/test-rls.ts",
+    "test:concurrency": "tsx scripts/concurrency-test.ts",
     "check:rls-coverage": "tsx scripts/check-rls-coverage.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
