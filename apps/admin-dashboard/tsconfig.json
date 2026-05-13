@@ -2,11 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "ES2022"
-    ],
+    "lib": ["dom", "dom.iterable", "ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "preserve",
@@ -18,38 +14,17 @@
       }
     ],
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@repo/core": [
-        "../../packages/core/src/index.ts"
-      ],
-      "@repo/db": [
-        "../../packages/db/src/index.ts"
-      ],
-      "@repo/retell": [
-        "../../packages/integrations/retell/src/index.ts"
-      ],
-      "@repo/google-calendar": [
-        "../../packages/integrations/google-calendar/src/index.ts"
-      ],
-      "@repo/twilio": [
-        "../../packages/integrations/twilio/src/index.ts"
-      ],
-      "@repo/hvac": [
-        "../../packages/trade-modules/hvac/src/index.ts"
-      ]
+      "@/*": ["./src/*"],
+      "@repo/core": ["../../packages/core/src/index.ts"],
+      "@repo/db": ["../../packages/db/src/index.ts"],
+      "@repo/retell": ["../../packages/integrations/retell/src/index.ts"],
+      "@repo/google-calendar": ["../../packages/integrations/google-calendar/src/index.ts"],
+      "@repo/twilio": ["../../packages/integrations/twilio/src/index.ts"],
+      "@repo/hvac": ["../../packages/trade-modules/hvac/src/index.ts"]
     },
     "allowJs": true,
     "isolatedModules": true
   },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
 }
