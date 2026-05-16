@@ -26,8 +26,8 @@ ALTER TABLE message_templates ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON message_templates
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON message_templates
   FOR ALL TO service_role USING (true);
@@ -57,8 +57,8 @@ ALTER TABLE calls ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON calls
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON calls
   FOR ALL TO service_role USING (true);
@@ -91,8 +91,8 @@ ALTER TABLE call_transcripts ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON call_transcripts
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON call_transcripts
   FOR ALL TO service_role USING (true);
@@ -125,8 +125,8 @@ ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON messages
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON messages
   FOR ALL TO service_role USING (true);

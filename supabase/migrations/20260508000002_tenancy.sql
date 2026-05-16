@@ -21,8 +21,8 @@ ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON tenants
   FOR ALL TO authenticated
-  USING     (id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON tenants
   FOR ALL TO service_role
@@ -47,8 +47,8 @@ ALTER TABLE tenant_users ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON tenant_users
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON tenant_users
   FOR ALL TO service_role
