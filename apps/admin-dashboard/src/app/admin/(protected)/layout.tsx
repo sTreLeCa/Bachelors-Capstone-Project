@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@repo/db';
 
 type Role = 'admin' | 'staff' | 'tech';
 
@@ -22,13 +23,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // deployments where middleware is bypassed.
   if (!user) redirect('/admin/login');
 
-  const [{ data: tenant }, { data: tenantUser }] = await Promise.all([
-    supabase.from('tenants').select('name').single(),
-    supabase.from('tenant_users').select('role').eq('user_id', user.id).single(),
-  ]);
+  const service = createServiceClient();
+  const { data: tenantUserRaw } = await service
+    .from('tenant_users')
+    .select('tenant_id, role')
+    .eq('user_id', user.id)
+    .single();
 
-  const tenantName = (tenant as { name: string } | null)?.name ?? user.email ?? 'My Business';
-  const role: Role = ((tenantUser as { role: string } | null)?.role as Role) ?? 'staff';
+  const tenantUser = tenantUserRaw as { tenant_id: string; role: string } | null;
+  const role: Role = (tenantUser?.role as Role) ?? 'staff';
+
+  const { data: tenantRaw } = tenantUser
+    ? await service.from('tenants').select('name').eq('id', tenantUser.tenant_id).single()
+    : { data: null };
+
+  const tenantName = (tenantRaw as { name: string } | null)?.name ?? user.email ?? 'My Business';
 
   const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(role));
 
