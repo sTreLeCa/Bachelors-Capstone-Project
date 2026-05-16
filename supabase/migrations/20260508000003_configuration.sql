@@ -28,8 +28,8 @@ ALTER TABLE tenant_settings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON tenant_settings
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON tenant_settings
   FOR ALL TO service_role
@@ -59,8 +59,8 @@ ALTER TABLE business_hours ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON business_hours
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON business_hours
   FOR ALL TO service_role
@@ -87,8 +87,8 @@ ALTER TABLE holiday_closures ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON holiday_closures
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON holiday_closures
   FOR ALL TO service_role
@@ -113,8 +113,8 @@ ALTER TABLE service_areas ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON service_areas
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON service_areas
   FOR ALL TO service_role
@@ -143,8 +143,8 @@ ALTER TABLE services ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON services
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON services
   FOR ALL TO service_role

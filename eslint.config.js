@@ -9,7 +9,7 @@ const [base, eslintRecommended, tsRecommended] = tsPlugin.configs['flat/recommen
 const TS_FILES = ['**/*.ts', '**/*.tsx'];
 
 module.exports = [
-  { ignores: ['node_modules/**', '.next/**', 'dist/**', 'coverage/**'] },
+  { ignores: ['node_modules/**', '.next/**', '**/.next/**', 'dist/**', 'coverage/**'] },
   { ...base, files: TS_FILES },
   eslintRecommended, // already scoped to TS files internally
   { ...tsRecommended, files: TS_FILES },

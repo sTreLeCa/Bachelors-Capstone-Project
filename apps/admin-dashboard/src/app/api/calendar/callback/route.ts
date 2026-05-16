@@ -12,8 +12,10 @@ export async function GET(request: Request) {
 
   // 1. Verify user is logged in
   const supabase = await createServerClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
   if (!session) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
@@ -22,26 +24,23 @@ export async function GET(request: Request) {
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CALENDAR_CLIENT_ID,
     process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
-    process.env.GOOGLE_CALENDAR_REDIRECT_URI
+    process.env.GOOGLE_CALENDAR_REDIRECT_URI,
   );
 
   try {
     const { tokens } = await oauth2Client.getToken(code);
-    
+
     // 3. Store ONLY the refresh token (never the access token)
     if (tokens.refresh_token) {
-      // Fetch the tenant_settings row ID first so we can update it 
+      // Fetch the tenant_settings row ID first so we can update it
       // (RLS automatically scopes this SELECT to the correct tenant_id)
-      const { data: settings } = await supabase
-        .from('tenant_settings')
-        .select('id')
-        .single();
+      const { data: settings } = await supabase.from('tenant_settings').select('id').single();
 
       if (settings) {
         await supabase
           .from('tenant_settings')
           .update({
-            calendar_config: { refresh_token: tokens.refresh_token }
+            calendar_config: { refresh_token: tokens.refresh_token },
           })
           .eq('id', settings.id);
       }

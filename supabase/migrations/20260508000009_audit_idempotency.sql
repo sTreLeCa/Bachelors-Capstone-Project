@@ -38,12 +38,12 @@ ALTER TABLE audit_events ENABLE ROW LEVEL SECURITY;
 -- Authenticated users: SELECT scoped to their tenant
 CREATE POLICY tenant_select ON audit_events
   FOR SELECT TO authenticated
-  USING (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 -- Authenticated users: INSERT scoped to their tenant
 CREATE POLICY tenant_insert ON audit_events
   FOR INSERT TO authenticated
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 -- NO UPDATE policy for authenticated — intentional
 -- NO DELETE policy for authenticated — intentional

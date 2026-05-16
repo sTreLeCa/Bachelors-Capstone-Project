@@ -28,8 +28,8 @@ ALTER TABLE workflows ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON workflows
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON workflows
   FOR ALL TO service_role USING (true);
@@ -58,8 +58,8 @@ ALTER TABLE workflow_runs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON workflow_runs
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON workflow_runs
   FOR ALL TO service_role USING (true);
@@ -93,8 +93,8 @@ ALTER TABLE scheduled_jobs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON scheduled_jobs
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON scheduled_jobs
   FOR ALL TO service_role USING (true);

@@ -33,8 +33,8 @@ ALTER TABLE kb_documents ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON kb_documents
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON kb_documents
   FOR ALL TO service_role USING (true);
@@ -61,8 +61,8 @@ ALTER TABLE kb_chunks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON kb_chunks
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON kb_chunks
   FOR ALL TO service_role USING (true);

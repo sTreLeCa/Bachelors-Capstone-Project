@@ -27,8 +27,8 @@ ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON accounts
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON accounts
   FOR ALL TO service_role USING (true);
@@ -63,8 +63,8 @@ ALTER TABLE contacts ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON contacts
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON contacts
   FOR ALL TO service_role USING (true);
@@ -94,8 +94,8 @@ ALTER TABLE leads ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON leads
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON leads
   FOR ALL TO service_role USING (true);
@@ -126,8 +126,8 @@ ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON jobs
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON jobs
   FOR ALL TO service_role USING (true);
@@ -172,8 +172,8 @@ ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON appointments
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON appointments
   FOR ALL TO service_role USING (true);
@@ -200,8 +200,8 @@ ALTER TABLE tags ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON tags
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON tags
   FOR ALL TO service_role USING (true);
@@ -230,8 +230,8 @@ ALTER TABLE entity_tags ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON entity_tags
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON entity_tags
   FOR ALL TO service_role USING (true);
@@ -259,8 +259,8 @@ ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON notes
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON notes
   FOR ALL TO service_role USING (true);
@@ -290,8 +290,8 @@ ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON tasks
   FOR ALL TO authenticated
-  USING     (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid)
-  WITH CHECK (tenant_id = (auth.jwt() ->> 'tenant_id')::uuid);
+  USING     (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid))
+  WITH CHECK (tenant_id = (select (auth.jwt() ->> 'tenant_id')::uuid));
 
 CREATE POLICY service_role_access ON tasks
   FOR ALL TO service_role USING (true);
