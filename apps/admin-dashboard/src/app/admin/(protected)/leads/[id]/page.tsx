@@ -41,8 +41,8 @@ function formatDateTime(iso: string): string {
 }
 
 function formatName(contact: ContactRow | null | undefined): string {
-  const parts = [contact?.first_name, contact?.last_name].filter(
-    (p): p is string => Boolean(p && p.trim()),
+  const parts = [contact?.first_name, contact?.last_name].filter((p): p is string =>
+    Boolean(p && p.trim()),
   );
   return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
 }
@@ -130,10 +130,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <Link
-          href="/admin/leads"
-          className="text-sm font-medium text-blue-600 hover:text-blue-700"
-        >
+        <Link href="/admin/leads" className="text-sm font-medium text-blue-600 hover:text-blue-700">
           ← Back to leads
         </Link>
         <div className="mt-2 flex items-center gap-3">
@@ -196,13 +193,8 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
                 <p className="text-sm text-gray-500">No notes yet.</p>
               ) : (
                 notes.map((note) => (
-                  <div
-                    key={note.id}
-                    className="rounded-md border border-gray-200 bg-gray-50 p-3"
-                  >
-                    <p className="mb-1 text-xs text-gray-500">
-                      {formatDateTime(note.created_at)}
-                    </p>
+                  <div key={note.id} className="rounded-md border border-gray-200 bg-gray-50 p-3">
+                    <p className="mb-1 text-xs text-gray-500">{formatDateTime(note.created_at)}</p>
                     <p className="whitespace-pre-wrap text-sm text-gray-900">{note.body}</p>
                   </div>
                 ))
