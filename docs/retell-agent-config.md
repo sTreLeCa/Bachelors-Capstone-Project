@@ -130,21 +130,21 @@ Set these in **Agent → Dynamic Variables**. Each value is injected at call
 start and is available as `{{variable_name}}` in the system prompt and as
 `metadata.{{variable_name}}` on incoming webhooks.
 
-| Variable | Type | Required | Description |
-|---|---|---|---|
-| `tenant_id` | `string` (UUID) | **Yes** | Tenant UUID — embedded in every webhook payload for multi-tenant routing. Set to the tenant's UUID from the `tenants` table. |
-| `business_name` | `string` | **Yes** | Display name read aloud by the agent (e.g. "Comfort Pro HVAC"). |
-| `agent_name` | `string` | **Yes** | Agent's persona name spoken in the greeting (e.g. "Aria"). |
-| `business_phone` | `string` | Yes | Phone number included in SMS template payloads (E.164 format, e.g. "+15125550100"). |
-| `base_url` | `string` | Yes | Root URL of the deployed Next.js app (e.g. "https://app.comfortprohvac.com"). Used to derive webhook URLs if routing dynamically. |
+| Variable         | Type            | Required | Description                                                                                                                       |
+| ---------------- | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`      | `string` (UUID) | **Yes**  | Tenant UUID — embedded in every webhook payload for multi-tenant routing. Set to the tenant's UUID from the `tenants` table.      |
+| `business_name`  | `string`        | **Yes**  | Display name read aloud by the agent (e.g. "Comfort Pro HVAC").                                                                   |
+| `agent_name`     | `string`        | **Yes**  | Agent's persona name spoken in the greeting (e.g. "Aria").                                                                        |
+| `business_phone` | `string`        | Yes      | Phone number included in SMS template payloads (E.164 format, e.g. "+15125550100").                                               |
+| `base_url`       | `string`        | Yes      | Root URL of the deployed Next.js app (e.g. "https://app.comfortprohvac.com"). Used to derive webhook URLs if routing dynamically. |
 
 **Retell injects automatically (no configuration needed):**
 
-| Variable | Description |
-|---|---|
+| Variable           | Description                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
 | `call.from_number` | Caller's E.164 phone number — pass this as `phone` to `lookup_customer` and `create_or_update_lead`. |
-| `call.to_number` | Inbound number dialled. |
-| `call.call_id` | Unique Retell call identifier — the server uses this as the idempotency key root. |
+| `call.to_number`   | Inbound number dialled.                                                                              |
+| `call.call_id`     | Unique Retell call identifier — the server uses this as the idempotency key root.                    |
 
 ---
 
@@ -463,25 +463,25 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
 
 ---
 
-## 4. Edge Cases and next\_action Reference
+## 4. Edge Cases and next_action Reference
 
-### 4.1 next\_action Values — What the Agent Says
+### 4.1 next_action Values — What the Agent Says
 
-| `next_action` | Trigger scenario | Agent script |
-|---|---|---|
-| `continue_intake` | Service area confirmed eligible | Continue naturally: "Great, we do service that area. Can you tell me a bit more about the issue you're having?" |
-| `offer_slots` | `get_availability` returns slots | Read up to 3 slots: "I have [day] at [time], [day] at [time], or [day] at [time] — which works best for you?" |
-| `offer_slots` | `book_appointment` conflict (slot taken mid-selection) | "That slot was just taken — here are the next available times: [read new slots]. Which would you prefer?" |
-| `confirm` | `book_appointment` success | **Exactly:** "Confirmed — you're booked for [date] at [time]. You'll receive a confirmation text shortly." |
-| `confirm` | `cancel_appointment` success | "Done — I've cancelled your [date] appointment. Is there anything else I can help you with?" |
-| `confirm` | `send_message` queued | "You'll receive a text message shortly at the number on file." |
-| `escalate` | Any tool returns `status: "fail"` with `next_action: "escalate"` | "Let me connect you with one of our team members who can help with that." → call `handoff_to_human` |
-| `escalate` | `check_service_area` eligibility error | "Let me connect you with someone who can look into that for you." → call `handoff_to_human` |
-| `decline_politely` | ZIP not in service area | Read `data.referral_message` if present; otherwise: "Unfortunately, that area isn't currently in our service zone. We appreciate your call and hope you find the help you need." |
-| `end_call` | `create_call_log` success | "Thanks so much for calling {{business_name}}. Have a wonderful day!" [end call] |
-| `ask_zip` | Caller's ZIP unknown after `lookup_customer` | "Before I can check availability, could I get your ZIP code?" |
+| `next_action`      | Trigger scenario                                                 | Agent script                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `continue_intake`  | Service area confirmed eligible                                  | Continue naturally: "Great, we do service that area. Can you tell me a bit more about the issue you're having?"                                                                  |
+| `offer_slots`      | `get_availability` returns slots                                 | Read up to 3 slots: "I have [day] at [time], [day] at [time], or [day] at [time] — which works best for you?"                                                                    |
+| `offer_slots`      | `book_appointment` conflict (slot taken mid-selection)           | "That slot was just taken — here are the next available times: [read new slots]. Which would you prefer?"                                                                        |
+| `confirm`          | `book_appointment` success                                       | **Exactly:** "Confirmed — you're booked for [date] at [time]. You'll receive a confirmation text shortly."                                                                       |
+| `confirm`          | `cancel_appointment` success                                     | "Done — I've cancelled your [date] appointment. Is there anything else I can help you with?"                                                                                     |
+| `confirm`          | `send_message` queued                                            | "You'll receive a text message shortly at the number on file."                                                                                                                   |
+| `escalate`         | Any tool returns `status: "fail"` with `next_action: "escalate"` | "Let me connect you with one of our team members who can help with that." → call `handoff_to_human`                                                                              |
+| `escalate`         | `check_service_area` eligibility error                           | "Let me connect you with someone who can look into that for you." → call `handoff_to_human`                                                                                      |
+| `decline_politely` | ZIP not in service area                                          | Read `data.referral_message` if present; otherwise: "Unfortunately, that area isn't currently in our service zone. We appreciate your call and hope you find the help you need." |
+| `end_call`         | `create_call_log` success                                        | "Thanks so much for calling {{business_name}}. Have a wonderful day!" [end call]                                                                                                 |
+| `ask_zip`          | Caller's ZIP unknown after `lookup_customer`                     | "Before I can check availability, could I get your ZIP code?"                                                                                                                    |
 
-### 4.2 do\_not\_book Flag
+### 4.2 do_not_book Flag
 
 When `lookup_customer` returns `data.do_not_book: true`:
 

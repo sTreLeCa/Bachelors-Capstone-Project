@@ -12,15 +12,17 @@ export interface ScheduledJob {
 
 export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
   const supabase = createServiceClient();
-  
+
   try {
     const { data: appointment, error: aptError } = await supabase
       .from('appointments')
-      .select(`
+      .select(
+        `
         id, start_time, end_time, sync_status, notes,
         services ( name ),
         contacts ( full_name, phone_number )
-      `)
+      `,
+      )
       .eq('id', job.entity_id)
       .eq('tenant_id', job.tenant_id)
       .single();
@@ -69,7 +71,10 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
         .eq('tenant_id', job.tenant_id);
     }
   } catch (error) {
-    console.error(`[syncCalendarEvent] Failed to sync event for appointment ${job.entity_id}`, error);
+    console.error(
+      `[syncCalendarEvent] Failed to sync event for appointment ${job.entity_id}`,
+      error,
+    );
     await setSyncFailed(supabase, job.entity_id, job.tenant_id);
   }
 }
