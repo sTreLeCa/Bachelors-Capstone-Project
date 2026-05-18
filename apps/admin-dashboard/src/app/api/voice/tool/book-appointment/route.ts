@@ -170,8 +170,8 @@ export const POST = withVoiceTool(
     db.from('scheduled_jobs')
       .insert({
         tenant_id: ctx.tenantId,
-        job_type: 'google_calendar_sync',
-        payload: { appointment_id: (apptData as { id: string }).id },
+        handler: 'sync_calendar_event',
+        entity_id: (apptData as { id: string }).id,
         status: 'pending',
         due_at: new Date().toISOString(),
       })

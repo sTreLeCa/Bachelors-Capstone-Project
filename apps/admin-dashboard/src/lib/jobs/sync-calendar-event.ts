@@ -1,0 +1,83 @@
+import { createServiceClient } from '@repo/db';
+import { GoogleCalendarAdapter } from '@repo/google-calendar';
+
+export interface ScheduledJob {
+  id: string;
+  tenant_id: string;
+  handler: string;
+  entity_id: string; // This holds the appointment_id
+  status: string;
+  due_at: string;
+}
+
+export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
+  const supabase = createServiceClient();
+  
+  try {
+    const { data: appointment, error: aptError } = await supabase
+      .from('appointments')
+      .select(`
+        id, start_time, end_time, sync_status, notes,
+        services ( name ),
+        contacts ( full_name, phone_number )
+      `)
+      .eq('id', job.entity_id)
+      .eq('tenant_id', job.tenant_id)
+      .single();
+
+    if (aptError || !appointment) {
+      console.error(`[syncCalendarEvent] Appointment ${job.entity_id} not found`);
+      return;
+    }
+
+    const { data: settings, error: settingsError } = await supabase
+      .from('tenant_settings')
+      .select('calendar_config')
+      .eq('tenant_id', job.tenant_id)
+      .single();
+
+    // @ts-ignore - Handle JSONB typing safely
+    const refreshToken = settings?.calendar_config?.refresh_token;
+
+    if (settingsError || !refreshToken) {
+      console.warn(`[syncCalendarEvent] No refresh token for tenant ${job.tenant_id}`);
+      await setSyncFailed(supabase, appointment.id, job.tenant_id);
+      return;
+    }
+
+    const adapter = new GoogleCalendarAdapter(refreshToken);
+
+    if (appointment.sync_status === 'pending' || appointment.sync_status === 'sync_failed') {
+      const serviceName = (appointment.services as any)?.name || 'Appointment';
+      const contactName = (appointment.contacts as any)?.full_name || 'Customer';
+      const contactPhone = (appointment.contacts as any)?.phone_number || '';
+
+      const { externalEventId } = await adapter.createEvent({
+        startTime: new Date(appointment.start_time),
+        endTime: new Date(appointment.end_time),
+        summary: `${serviceName} - ${contactName}`,
+        description: `Phone: ${contactPhone}\nNotes: ${appointment.notes || 'None'}`,
+      });
+
+      await supabase
+        .from('appointments')
+        .update({
+          external_event_id: externalEventId,
+          sync_status: 'synced',
+        })
+        .eq('id', appointment.id)
+        .eq('tenant_id', job.tenant_id);
+    }
+  } catch (error) {
+    console.error(`[syncCalendarEvent] Failed to sync event for appointment ${job.entity_id}`, error);
+    await setSyncFailed(supabase, job.entity_id, job.tenant_id);
+  }
+}
+
+async function setSyncFailed(supabase: any, appointmentId: string, tenantId: string) {
+  await supabase
+    .from('appointments')
+    .update({ sync_status: 'sync_failed' })
+    .eq('id', appointmentId)
+    .eq('tenant_id', tenantId);
+}
