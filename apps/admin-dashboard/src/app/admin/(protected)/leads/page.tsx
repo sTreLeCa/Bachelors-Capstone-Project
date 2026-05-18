@@ -36,8 +36,8 @@ function formatDate(iso: string): string {
 }
 
 function formatName(contact: ContactRow | null): string {
-  const parts = [contact?.first_name, contact?.last_name].filter(
-    (p): p is string => Boolean(p && p.trim()),
+  const parts = [contact?.first_name, contact?.last_name].filter((p): p is string =>
+    Boolean(p && p.trim()),
   );
   return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
 }
