@@ -1,15 +1,16 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@repo/db'; // Adjust if your import path is slightly different
+import { randomBytes } from 'crypto';
 
 export async function GET(request: Request) {
   // 1. Verify user is logged in
   const supabase = await createServerClient();
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) {
+  if (!user) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
@@ -21,11 +22,20 @@ export async function GET(request: Request) {
   );
 
   // 3. Generate Auth URL
+  const state = randomBytes(16).toString('hex');
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline', // CRITICAL: This forces Google to send a refresh_token
     prompt: 'consent', // CRITICAL: Forces consent screen to ensure refresh_token is always returned
     scope: ['https://www.googleapis.com/auth/calendar'],
+    state,
   });
 
-  return NextResponse.redirect(url);
+  const response = NextResponse.redirect(url);
+  response.cookies.set('oauth_state', state, {
+    httpOnly: true,
+    maxAge: 600,
+    sameSite: 'lax',
+    secure: true,
+  });
+  return response;
 }

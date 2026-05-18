@@ -1,10 +1,5 @@
 import { google, calendar_v3 } from 'googleapis';
-import {
-  SchedulingAdapter,
-  CreateEventParams,
-  UpdateEventParams,
-  ExternalEvent,
-} from './adapter';
+import { SchedulingAdapter, CreateEventParams, UpdateEventParams, ExternalEvent } from './adapter';
 
 export class GoogleCalendarAdapter implements SchedulingAdapter {
   private calendar: calendar_v3.Calendar;
@@ -12,12 +7,12 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
   constructor(refreshToken: string) {
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CALENDAR_CLIENT_ID,
-      process.env.GOOGLE_CALENDAR_CLIENT_SECRET
+      process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
     );
-    
+
     // Set the tenant-specific refresh token
     oauth2Client.setCredentials({ refresh_token: refreshToken });
-    
+
     this.calendar = google.calendar({ version: 'v3', auth: oauth2Client });
   }
 
@@ -30,9 +25,10 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
       try {
         return await fn();
       } catch (error: unknown) {
-        const err = error as any;
-        const status = err?.response?.status || err?.code;
-        
+        const status =
+          (error as { response?: { status?: number } })?.response?.status ??
+          (error as { code?: number })?.code ?? 0;
+
         if ((status === 429 || status >= 500) && attempt < maxRetries - 1) {
           // Exponential backoff: 1s, 2s, 4s + random jitter
           const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
@@ -57,7 +53,7 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
           start: { dateTime: params.startTime.toISOString() },
           end: { dateTime: params.endTime.toISOString() },
         },
-      })
+      }),
     );
     return { externalEventId: res.data.id! };
   }
@@ -75,12 +71,16 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
             ...(params.startTime ? { start: { dateTime: params.startTime.toISOString() } } : {}),
             ...(params.endTime ? { end: { dateTime: params.endTime.toISOString() } } : {}),
           },
-        })
+        }),
       );
     } catch (error: unknown) {
-      const err = error as any;
-      if (err?.response?.status === 404 || err?.code === 404) {
-        console.warn(`[GoogleCalendarAdapter] updateEvent: Event ${externalEventId} not found. Skipping update.`);
+      const status =
+        (error as { response?: { status?: number } })?.response?.status ??
+        (error as { code?: number })?.code;
+      if (status === 404) {
+        console.warn(
+          `[GoogleCalendarAdapter] updateEvent: Event ${externalEventId} not found. Skipping update.`,
+        );
         return;
       }
       throw error;
@@ -93,20 +93,24 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
         this.calendar.events.delete({
           calendarId: 'primary',
           eventId: externalEventId,
-        })
+        }),
       );
     } catch (error: unknown) {
-      const err = error as any;
-      if (err?.response?.status === 404 || err?.code === 404) {
-        console.warn(`[GoogleCalendarAdapter] deleteEvent: Event ${externalEventId} not found. Skipping delete.`);
+      const status =
+        (error as { response?: { status?: number } })?.response?.status ??
+        (error as { code?: number })?.code;
+      if (status === 404) {
+        console.warn(
+          `[GoogleCalendarAdapter] deleteEvent: Event ${externalEventId} not found. Skipping delete.`,
+        );
         return;
       }
       throw error;
     }
   }
 
-  async getEvents(tenantId: string, range: { start: Date; end: Date }): Promise<ExternalEvent[]> {
-    // tenantId can be used for contextual logging if necessary
+  async getEvents(_tenantId: string, range: { start: Date; end: Date }): Promise<ExternalEvent[]> {
+    // _tenantId can be used for contextual logging if necessary
     const res = await this.withBackoff(() =>
       this.calendar.events.list({
         calendarId: 'primary',
@@ -114,7 +118,7 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
         timeMax: range.end.toISOString(),
         singleEvents: true,
         orderBy: 'startTime',
-      })
+      }),
     );
 
     const items = res.data.items || [];
