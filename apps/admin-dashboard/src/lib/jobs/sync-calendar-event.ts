@@ -38,7 +38,7 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
       .eq('tenant_id', job.tenant_id)
       .single();
 
-    // @ts-ignore - Handle JSONB typing safely
+    // @ts-expect-error - Handle JSONB typing safely
     const refreshToken = settings?.calendar_config?.refresh_token;
 
     if (settingsError || !refreshToken) {
@@ -50,9 +50,15 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
     const adapter = new GoogleCalendarAdapter(refreshToken);
 
     if (appointment.sync_status === 'pending' || appointment.sync_status === 'sync_failed') {
-      const serviceName = (appointment.services as any)?.name || 'Appointment';
-      const contactName = (appointment.contacts as any)?.full_name || 'Customer';
-      const contactPhone = (appointment.contacts as any)?.phone_number || '';
+      const serviceData = appointment.services as { name?: string } | null;
+      const contactData = appointment.contacts as {
+        full_name?: string;
+        phone_number?: string;
+      } | null;
+
+      const serviceName = serviceData?.name || 'Appointment';
+      const contactName = contactData?.full_name || 'Customer';
+      const contactPhone = contactData?.phone_number || '';
 
       const { externalEventId } = await adapter.createEvent({
         startTime: new Date(appointment.start_time),
@@ -79,7 +85,11 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
   }
 }
 
-async function setSyncFailed(supabase: any, appointmentId: string, tenantId: string) {
+async function setSyncFailed(
+  supabase: ReturnType<typeof createServiceClient>,
+  appointmentId: string,
+  tenantId: string,
+) {
   await supabase
     .from('appointments')
     .update({ sync_status: 'sync_failed' })
