@@ -27,7 +27,8 @@ export class GoogleCalendarAdapter implements SchedulingAdapter {
       } catch (error: unknown) {
         const status =
           (error as { response?: { status?: number } })?.response?.status ??
-          (error as { code?: number })?.code ?? 0;
+          (error as { code?: number })?.code ??
+          0;
 
         if ((status === 429 || status >= 500) && attempt < maxRetries - 1) {
           // Exponential backoff: 1s, 2s, 4s + random jitter
