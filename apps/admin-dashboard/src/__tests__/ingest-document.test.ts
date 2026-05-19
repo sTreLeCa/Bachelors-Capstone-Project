@@ -48,9 +48,7 @@ function makeDb(opts: {
   isPdf?: boolean;
   chunksInsertError?: { message: string } | null;
 }) {
-  const storagePath = opts.isPdf
-    ? `${TENANT_ID}/${DOC_ID}/policy.pdf`
-    : STORAGE_PATH;
+  const storagePath = opts.isPdf ? `${TENANT_ID}/${DOC_ID}/policy.pdf` : STORAGE_PATH;
 
   const docRow = {
     id: DOC_ID,
@@ -74,9 +72,7 @@ function makeDb(opts: {
   const docUpdate = vi.fn().mockReturnValue({ eq: docUpdateEqId });
 
   // kb_chunks INSERT
-  const chunksInsert = vi
-    .fn()
-    .mockResolvedValue({ error: opts.chunksInsertError ?? null });
+  const chunksInsert = vi.fn().mockResolvedValue({ error: opts.chunksInsertError ?? null });
 
   const from = vi.fn().mockImplementation((table: string) => {
     if (table === 'kb_documents') return { select: docSelect, update: docUpdate };

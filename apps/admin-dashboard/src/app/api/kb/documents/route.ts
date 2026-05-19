@@ -66,7 +66,10 @@ export async function POST(request: NextRequest) {
 
   if (docError || !doc) {
     await db.storage.from('kb-documents').remove([storagePath]);
-    return NextResponse.json({ error: (docError as { message: string } | null)?.message ?? 'Insert failed' }, { status: 500 });
+    return NextResponse.json(
+      { error: (docError as { message: string } | null)?.message ?? 'Insert failed' },
+      { status: 500 },
+    );
   }
 
   // Fire-and-forget — job runner polls scheduled_jobs for handler='ingest_document'.
