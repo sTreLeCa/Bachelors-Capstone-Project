@@ -43,9 +43,9 @@ export async function POST(request: NextRequest) {
 
   // Embed query with the same model used at ingestion time (spec §11.2)
   const genai = new GoogleGenerativeAI(process.env['GEMINI_API_KEY']!);
-  const embeddingModel = genai.getGenerativeModel({ model: 'text-embedding-004' });
+  const embeddingModel = genai.getGenerativeModel({ model: 'gemini-embedding-2' });
   const embedResult = await embeddingModel.embedContent(query);
-  const queryEmbedding = `[${embedResult.embedding.values.join(',')}]`;
+  const queryEmbedding = `[${embedResult.embedding.values.slice(0, 768).join(',')}]`;
 
   const db = createServiceClient();
 

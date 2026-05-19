@@ -84,7 +84,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     : [];
 
   const genai = new GoogleGenerativeAI(process.env['GEMINI_API_KEY']!);
-  const embeddingModel = genai.getGenerativeModel({ model: 'text-embedding-004' });
+  const embeddingModel = genai.getGenerativeModel({ model: 'gemini-embedding-2' });
 
   const chunkRows: ChunkRow[] = [];
   for (let position = 0; position < chunks.length; position++) {
@@ -96,7 +96,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
       chunk_index: position,
       chunk_text: chunkText,
       // pgvector literal format: '[v1,v2,...,v768]'
-      embedding: `[${result.embedding.values.join(',')}]`,
+      embedding: `[${result.embedding.values.slice(0, 768).join(',')}]`,
       metadata: { tags, position },
     });
   }
