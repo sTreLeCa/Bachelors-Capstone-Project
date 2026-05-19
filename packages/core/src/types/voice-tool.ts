@@ -7,7 +7,8 @@ export type NextAction =
   | 'confirm'
   | 'continue_intake'
   | 'decline_politely'
-  | 'end_call';
+  | 'end_call'
+  | 'human_followup';
 
 export interface ToolResponse<T = unknown> {
   status: ToolStatus;
