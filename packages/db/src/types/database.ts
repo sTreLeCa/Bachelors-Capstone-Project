@@ -593,6 +593,7 @@ export type Database = {
           created_at: string;
           id: string;
           metadata: Json;
+          status: string;
           storage_path: string;
           tenant_id: string;
           title: string;
@@ -601,6 +602,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           metadata?: Json;
+          status?: string;
           storage_path: string;
           tenant_id: string;
           title: string;
@@ -609,6 +611,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           metadata?: Json;
+          status?: string;
           storage_path?: string;
           tenant_id?: string;
           title?: string;
