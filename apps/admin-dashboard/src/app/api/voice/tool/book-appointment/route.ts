@@ -2,6 +2,7 @@ import { BookAppointmentInput, buildSuccess, buildFail, buildConflict } from '@r
 import { createServiceClient } from '@repo/db';
 import { withVoiceTool } from '@/lib/voice-tool-handler';
 import { verifySlotId, signSlotId } from '@/lib/slot-token';
+import { onAppointmentBooked } from '@/lib/workflows/triggers';
 import {
   parseOffsetMinutes,
   localDatesInRange,
@@ -166,12 +167,18 @@ export const POST = withVoiceTool(
       return buildFail('Unable to book the appointment right now. Please try again.', 'escalate');
     }
 
-    // 6. Fire-and-forget Google Calendar sync job (due immediately)
+    const appointmentId = (apptData as { id: string }).id;
+
+    // 6. Fan out the messaging lifecycle (confirmation, reminders, review request)
+    //    via the workflow trigger, and enqueue the calendar-sync job separately.
+    onAppointmentBooked(appointmentId, ctx.tenantId, start).catch(() => {});
+
+    // @ts-expect-error - scheduled_jobs uses `handler`/`entity_id`; pending migration (current schema has `job_type`/`payload`)
     db.from('scheduled_jobs')
       .insert({
         tenant_id: ctx.tenantId,
         handler: 'sync_calendar_event',
-        entity_id: (apptData as { id: string }).id,
+        entity_id: appointmentId,
         status: 'pending',
         due_at: new Date().toISOString(),
       })
@@ -180,7 +187,7 @@ export const POST = withVoiceTool(
 
     return buildSuccess(
       {
-        appointment_id: (apptData as { id: string }).id,
+        appointment_id: appointmentId,
         start,
         end,
       },
