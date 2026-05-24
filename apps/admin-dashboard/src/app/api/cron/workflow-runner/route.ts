@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@repo/db';
 import { syncCalendarEvent, type ScheduledJob } from '@/lib/jobs/sync-calendar-event';
+import { ingestDocument } from '@/lib/jobs/ingest-document';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,18 @@ async function dispatch(job: JobRow): Promise<void> {
         due_at: job.due_at,
       };
       await syncCalendarEvent(handlerJob);
+      return;
+    }
+    case 'ingest_document': {
+      const handlerJob: ScheduledJob = {
+        id: job.id,
+        tenant_id: job.tenant_id,
+        handler: job.handler,
+        entity_id: job.entity_id,
+        status: job.status,
+        due_at: job.due_at,
+      };
+      await ingestDocument(handlerJob);
       return;
     }
     case 'send_confirmation':
