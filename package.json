@@ -14,7 +14,7 @@
     "test:rls": "tsx scripts/test-rls.ts",
     "test:concurrency": "tsx scripts/concurrency-test.ts",
     "check:rls-coverage": "tsx scripts/check-rls-coverage.ts",
-    "eval:rag": "tsx scripts/eval-rag.ts",
+    "eval:rag": "npx tsx scripts/eval-rag.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
