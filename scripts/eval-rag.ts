@@ -159,8 +159,7 @@ async function main(): Promise<void> {
     if (!q) continue;
 
     const label =
-      `[${String(i + 1).padStart(2, '0')}/${questions.length}] ` +
-      q.query.slice(0, 60).padEnd(60);
+      `[${String(i + 1).padStart(2, '0')}/${questions.length}] ` + q.query.slice(0, 60).padEnd(60);
     process.stdout.write(`  ${label} `);
 
     const result = await runQuestion(q);
