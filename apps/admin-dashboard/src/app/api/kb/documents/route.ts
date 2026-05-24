@@ -13,9 +13,9 @@ interface TenantUserRow {
 
 interface KbDocumentInserted {
   id: string;
-  file_url: string;
-  tags: string;
-  status: string;
+  title: string;
+  storage_path: string;
+  metadata: { tags: string; status: string };
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -78,15 +78,15 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  // 5. Insert the document row.
+  // 5. Insert the document row. `tags` and `status` ride inside the metadata
+  //    JSONB blob so we don't depend on columns that aren't in the schema.
   const { data: docRaw, error: insertError } = await service
     .from('kb_documents')
-    // @ts-expect-error - kb_documents uses `file_url`/`tags`/`status`; pending migration (current schema has `storage_path`, no `tags`, no `status`)
     .insert({
       tenant_id: tenantId,
-      file_url: storagePath,
-      tags,
-      status: 'processing',
+      title: file.name,
+      storage_path: storagePath,
+      metadata: { tags, status: 'processing' },
     })
     .select('*')
     .single();

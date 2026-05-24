@@ -7,17 +7,23 @@ const CHUNK_OVERLAP = 50;
 const EMBEDDING_MODEL = 'text-embedding-004';
 const STORAGE_BUCKET = 'kb_documents';
 
+interface KbDocumentMetadata {
+  tags?: string | null;
+  status?: string;
+  [key: string]: unknown;
+}
+
 interface KbDocumentRow {
   id: string;
-  file_url: string;
-  tags: string | null;
+  storage_path: string;
+  metadata: KbDocumentMetadata | null;
 }
 
 interface KbChunkInsert {
   tenant_id: string;
   document_id: string;
   chunk_text: string;
-  position: number;
+  chunk_index: number;
   metadata: { tags: string | null };
   embedding: number[];
 }
@@ -49,8 +55,8 @@ function chunkText(text: string, size = CHUNK_SIZE, overlap = CHUNK_OVERLAP): st
  * Extract plain text from the downloaded document. Routes to pdf-parse for
  * `.pdf` URLs and falls back to a UTF-8 decode for everything else.
  */
-async function extractText(buffer: Buffer, fileUrl: string): Promise<string> {
-  if (fileUrl.toLowerCase().endsWith('.pdf')) {
+async function extractText(buffer: Buffer, sourcePath: string): Promise<string> {
+  if (sourcePath.toLowerCase().endsWith('.pdf')) {
     // Dynamic import keeps pdf-parse (and its pdfjs-dist dependency) out of the
     // initial bundle when no PDFs are being processed.
     const mod = await import('pdf-parse');
@@ -65,28 +71,30 @@ async function extractText(buffer: Buffer, fileUrl: string): Promise<string> {
   return buffer.toString('utf-8');
 }
 
-async function markDocStatus(
+async function patchDocumentMetadata(
   supabase: ReturnType<typeof createServiceClient>,
   documentId: string,
   tenantId: string,
-  status: string,
+  baseMetadata: KbDocumentMetadata | null,
+  patch: Partial<KbDocumentMetadata>,
 ): Promise<void> {
+  const merged: KbDocumentMetadata = { ...(baseMetadata ?? {}), ...patch };
   await supabase
     .from('kb_documents')
-    // @ts-expect-error - kb_documents.status column pending in database schema
-    .update({ status })
+    .update({ metadata: merged })
     .eq('id', documentId)
     .eq('tenant_id', tenantId);
 }
 
 export async function ingestDocument(job: ScheduledJob): Promise<void> {
   const supabase = createServiceClient();
+  let documentMetadata: KbDocumentMetadata | null = null;
 
   try {
     // 1. Fetch the document row (scoped to tenant — service client bypasses RLS).
     const { data: docRaw, error: docError } = await supabase
       .from('kb_documents')
-      .select('id, file_url, tags')
+      .select('id, storage_path, metadata')
       .eq('id', job.entity_id)
       .eq('tenant_id', job.tenant_id)
       .single();
@@ -99,15 +107,17 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     }
 
     const document = docRaw as unknown as KbDocumentRow;
+    documentMetadata = document.metadata;
+    const docTags = document.metadata?.tags ?? null;
 
     // 2. Download the file from Supabase Storage.
     const { data: fileBlob, error: downloadError } = await supabase.storage
       .from(STORAGE_BUCKET)
-      .download(document.file_url);
+      .download(document.storage_path);
 
     if (downloadError || !fileBlob) {
       throw new Error(
-        `Failed to download ${document.file_url}: ${downloadError?.message ?? 'unknown error'}`,
+        `Failed to download ${document.storage_path}: ${downloadError?.message ?? 'unknown error'}`,
       );
     }
 
@@ -115,7 +125,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     const buffer = Buffer.from(arrayBuffer);
 
     // 3. Extract text (PDF or plain text).
-    const text = await extractText(buffer, document.file_url);
+    const text = await extractText(buffer, document.storage_path);
     if (!text || text.trim().length === 0) {
       throw new Error('Document contains no extractable text');
     }
@@ -143,8 +153,8 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
         tenant_id: job.tenant_id,
         document_id: document.id,
         chunk_text: chunk,
-        position: i,
-        metadata: { tags: document.tags },
+        chunk_index: i,
+        metadata: { tags: docTags },
         embedding: result.embedding.values,
       });
     }
@@ -152,7 +162,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     // 6. Batch insert chunks into kb_chunks.
     const { error: insertError } = await supabase
       .from('kb_chunks')
-      // @ts-expect-error - kb_chunks uses `position` (schema has `chunk_index`); embedding column is `vector(768)` and is not in the generated types
+      // @ts-expect-error - kb_chunks.embedding is `vector(768)` and is not in the generated schema types
       .insert(rows);
 
     if (insertError) {
@@ -160,13 +170,17 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     }
 
     // 7. Flip the document status to indexed.
-    await markDocStatus(supabase, document.id, job.tenant_id, 'indexed');
+    await patchDocumentMetadata(supabase, document.id, job.tenant_id, documentMetadata, {
+      status: 'indexed',
+    });
   } catch (error) {
     console.error(
       `[ingestDocument] Failed to ingest document ${job.entity_id} for tenant ${job.tenant_id}`,
       error,
     );
-    await markDocStatus(supabase, job.entity_id, job.tenant_id, 'failed');
+    await patchDocumentMetadata(supabase, job.entity_id, job.tenant_id, documentMetadata, {
+      status: 'failed',
+    });
     throw error;
   }
 }
