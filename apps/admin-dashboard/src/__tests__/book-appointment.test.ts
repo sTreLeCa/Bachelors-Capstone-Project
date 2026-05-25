@@ -182,7 +182,8 @@ describe('POST /api/voice/tool/book-appointment', () => {
     expect(data.start).toBe(SLOT_START);
     expect(data.end).toBe(SLOT_END);
     expect(db._mocks.apptInsert).toHaveBeenCalledOnce();
-    expect(db._mocks.scheduledJobsInsert).toHaveBeenCalledOnce();
+    // 2 calls: onAppointmentBooked enqueues 4 workflow jobs (batch), book-appointment enqueues calendar sync
+    expect(db._mocks.scheduledJobsInsert).toHaveBeenCalledTimes(2);
   });
 
   // 2. Conflict — EXCLUDE constraint fires (23P01) → re-queries slots → returns conflict

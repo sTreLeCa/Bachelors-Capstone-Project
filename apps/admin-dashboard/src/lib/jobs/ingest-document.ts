@@ -6,9 +6,10 @@ const CHUNK_SIZE = 500;
 const CHUNK_OVERLAP = 50;
 const EMBEDDING_MODEL = 'text-embedding-004';
 const STORAGE_BUCKET = 'kb_documents';
+const VALID_TAGS = new Set(['APPROVED_PRICING', 'POLICY', 'DO_NOT_SAY', 'INQUIRY_ONLY']);
 
 interface KbDocumentMetadata {
-  tags?: string | null;
+  tags?: string[] | string | null;
   status?: string;
   [key: string]: unknown;
 }
@@ -24,8 +25,8 @@ interface KbChunkInsert {
   document_id: string;
   chunk_text: string;
   chunk_index: number;
-  metadata: { tags: string | null };
-  embedding: number[];
+  metadata: { tags: string[] };
+  embedding: string;
 }
 
 /**
@@ -108,7 +109,10 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
 
     const document = docRaw as unknown as KbDocumentRow;
     documentMetadata = document.metadata;
-    const docTags = document.metadata?.tags ?? null;
+    const rawTags = document.metadata?.tags;
+    const docTags: string[] = Array.isArray(rawTags)
+      ? rawTags.filter((t) => VALID_TAGS.has(t as string))
+      : [];
 
     // 2. Download the file from Supabase Storage.
     const { data: fileBlob, error: downloadError } = await supabase.storage
@@ -155,7 +159,8 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
         chunk_text: chunk,
         chunk_index: i,
         metadata: { tags: docTags },
-        embedding: result.embedding.values,
+        // pgvector literal format required by PostgREST for vector(768) column
+        embedding: `[${result.embedding.values.join(',')}]`,
       });
     }
 
@@ -184,3 +189,6 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     throw error;
   }
 }
+
+// Named export for unit tests — internal implementation is `chunkText`.
+export const splitIntoChunks = chunkText;

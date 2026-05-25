@@ -7,6 +7,10 @@ vi.mock('@repo/retell', () => ({
   withIdempotency: vi.fn(),
 }));
 
+vi.mock('@repo/twilio', () => ({
+  sendSms: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('@repo/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@repo/core')>();
   return { ...actual, writeAudit: vi.fn().mockResolvedValue(undefined) };
@@ -64,7 +68,11 @@ function makeReq(body: string, sig = 'valid-sig') {
   } as unknown as NextRequest;
 }
 
-function makeDb(template: { id: string; body: string } | null, messageId = MESSAGE_ID) {
+function makeDb(
+  template: { id: string; body: string } | null,
+  messageId = MESSAGE_ID,
+  contactPhone = '+15120001234',
+) {
   // Template query chain: .select().eq().eq().eq().maybeSingle()
   const tplMaybeSingle = vi.fn().mockResolvedValue({ data: template, error: null });
   const tplEq3 = vi.fn().mockReturnValue({ maybeSingle: tplMaybeSingle });
@@ -77,9 +85,32 @@ function makeDb(template: { id: string; body: string } | null, messageId = MESSA
   const msgSelect = vi.fn().mockReturnValue({ single: msgSingle });
   const msgInsert = vi.fn().mockReturnValue({ select: msgSelect });
 
+  // Message update chain (status reconciliation on Twilio error): .update().eq()
+  const msgUpdateEq = vi.fn().mockResolvedValue({ error: null });
+  const msgUpdate = vi.fn().mockReturnValue({ eq: msgUpdateEq });
+
+  // Contacts query chain: .select().eq().eq().maybeSingle()
+  const contactMaybe = vi.fn().mockResolvedValue({
+    data: { phone_number: contactPhone },
+    error: null,
+  });
+  const contactEq2 = vi.fn().mockReturnValue({ maybeSingle: contactMaybe });
+  const contactEq1 = vi.fn().mockReturnValue({ eq: contactEq2 });
+  const contactSelect = vi.fn().mockReturnValue({ eq: contactEq1 });
+
+  // Tenants query chain: .select().eq().maybeSingle()
+  const tenantMaybe = vi.fn().mockResolvedValue({
+    data: { phone: '+15125550100' },
+    error: null,
+  });
+  const tenantEq = vi.fn().mockReturnValue({ maybeSingle: tenantMaybe });
+  const tenantSelect = vi.fn().mockReturnValue({ eq: tenantEq });
+
   const from = vi.fn().mockImplementation((table: string) => {
     if (table === 'message_templates') return { select: tplSelect };
-    if (table === 'messages') return { insert: msgInsert };
+    if (table === 'messages') return { insert: msgInsert, update: msgUpdate };
+    if (table === 'contacts') return { select: contactSelect };
+    if (table === 'tenants') return { select: tenantSelect };
     return {};
   });
 
