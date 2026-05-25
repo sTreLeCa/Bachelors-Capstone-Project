@@ -6,8 +6,8 @@ const TWO_HOURS_MS = 2 * ONE_HOUR_MS;
 
 interface JobInsert {
   tenant_id: string;
-  handler: string;
-  entity_id: string;
+  job_type: string;
+  payload: Record<string, unknown>;
   status: string;
   due_at: string;
 }
@@ -34,34 +34,33 @@ export async function onAppointmentBooked(
   const rows: JobInsert[] = [
     {
       tenant_id: tenantId,
-      handler: 'send_confirmation',
-      entity_id: appointmentId,
+      job_type: 'send_confirmation',
+      payload: { appointment_id: appointmentId },
       status: 'pending',
       due_at: new Date().toISOString(),
     },
     {
       tenant_id: tenantId,
-      handler: 'send_reminder_24h',
-      entity_id: appointmentId,
+      job_type: 'send_reminder_24h',
+      payload: { appointment_id: appointmentId },
       status: 'pending',
       due_at: new Date(startMs - TWENTY_FOUR_HOURS_MS).toISOString(),
     },
     {
       tenant_id: tenantId,
-      handler: 'send_reminder_2h',
-      entity_id: appointmentId,
+      job_type: 'send_reminder_2h',
+      payload: { appointment_id: appointmentId },
       status: 'pending',
       due_at: new Date(startMs - TWO_HOURS_MS).toISOString(),
     },
     {
       tenant_id: tenantId,
-      handler: 'send_review_request',
-      entity_id: appointmentId,
+      job_type: 'send_review_request',
+      payload: { appointment_id: appointmentId },
       status: 'pending',
       due_at: new Date(startMs + TWO_HOURS_MS).toISOString(),
     },
   ];
 
-  // @ts-expect-error - scheduled_jobs uses `handler`/`entity_id`; pending migration (current schema has `job_type`/`payload`)
   await db.from('scheduled_jobs').insert(rows);
 }

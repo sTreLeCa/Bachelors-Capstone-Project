@@ -173,12 +173,11 @@ export const POST = withVoiceTool(
     //    via the workflow trigger, and enqueue the calendar-sync job separately.
     onAppointmentBooked(appointmentId, ctx.tenantId, start).catch(() => {});
 
-    // @ts-expect-error - scheduled_jobs uses `handler`/`entity_id`; pending migration (current schema has `job_type`/`payload`)
     db.from('scheduled_jobs')
       .insert({
         tenant_id: ctx.tenantId,
-        handler: 'sync_calendar_event',
-        entity_id: appointmentId,
+        job_type: 'sync_calendar_event',
+        payload: { appointment_id: appointmentId },
         status: 'pending',
         due_at: new Date().toISOString(),
       })

@@ -119,6 +119,7 @@ describe('splitIntoChunks', () => {
 describe('ingestDocument', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env['GEMINI_API_KEY'] = 'test-key';
   });
 
   it('inserts the expected number of chunks for a 1000-char plain-text document', async () => {
@@ -181,7 +182,9 @@ describe('ingestDocument', () => {
 
     await ingestDocument(BASE_JOB);
 
-    expect(db._mocks.docUpdate).toHaveBeenCalledWith({ status: 'indexed' });
+    expect(db._mocks.docUpdate).toHaveBeenCalledWith({
+      metadata: expect.objectContaining({ status: 'indexed' }),
+    });
   });
 
   it('marks document status=error when chunk insert fails', async () => {
@@ -191,9 +194,12 @@ describe('ingestDocument', () => {
     });
     vi.mocked(createServiceClient).mockReturnValue(db as never);
 
-    await ingestDocument(BASE_JOB);
+    // ingestDocument re-throws after marking the document failed
+    await expect(ingestDocument(BASE_JOB)).rejects.toThrow('Failed to insert kb_chunks');
 
-    expect(db._mocks.docUpdate).toHaveBeenCalledWith({ status: 'error' });
+    expect(db._mocks.docUpdate).toHaveBeenCalledWith({
+      metadata: expect.objectContaining({ status: 'failed' }),
+    });
   });
 
   it('strips unknown tags and only stores valid tag values', async () => {

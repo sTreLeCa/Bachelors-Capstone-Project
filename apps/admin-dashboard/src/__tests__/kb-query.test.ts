@@ -98,6 +98,7 @@ describe('POST /api/kb/query', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(verifyRetellSignature).mockReturnValue(true);
+    process.env['GEMINI_API_KEY'] = 'test-key';
   });
 
   it('returns answer with confidence:high when a relevant chunk is found', async () => {
@@ -110,7 +111,7 @@ describe('POST /api/kb/query', () => {
 
     expect(res._status).toBe(200);
     expect(res._body.status).toBe('success');
-    expect(res._body.next_action).toBe('confirm');
+    expect(res._body.next_action).toBe('answer_question');
     const data = res._body.data as { answer: string; confidence: string; sources: Chunk[] };
     expect(data.confidence).toBe('high');
     expect(data.answer).toContain('$99');
