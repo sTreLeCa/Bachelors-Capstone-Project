@@ -103,11 +103,10 @@ export async function POST(request: Request): Promise<Response> {
   const document = docRaw as unknown as KbDocumentInserted;
 
   // 6. Enqueue the background ingestion job.
-  // @ts-expect-error - scheduled_jobs uses `handler`/`entity_id`; pending migration (current schema has `job_type`/`payload`)
   await service.from('scheduled_jobs').insert({
     tenant_id: tenantId,
-    handler: 'ingest_document',
-    entity_id: document.id,
+    job_type: 'ingest_document',
+    payload: { document_id: document.id },
     status: 'pending',
     due_at: new Date().toISOString(),
   });
