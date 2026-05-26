@@ -46,8 +46,8 @@ export async function resyncAppointment(appointmentId: string): Promise<void> {
 
   const { error: jobError } = await service.from('scheduled_jobs').insert({
     tenant_id: tenantId,
-    handler: 'sync_calendar_event',
-    entity_id: appointmentId,
+    job_type: 'sync_calendar_event',
+    payload: { appointment_id: appointmentId },
     status: 'pending',
     due_at: new Date().toISOString(),
   });

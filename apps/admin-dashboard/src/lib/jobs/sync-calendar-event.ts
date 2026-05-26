@@ -67,7 +67,7 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
         description: `Phone: ${contactPhone}\nNotes: ${appointment.notes || 'None'}`,
       });
 
-      await supabase
+      const { error: syncUpdateError } = await supabase
         .from('appointments')
         .update({
           external_event_id: externalEventId,
@@ -75,6 +75,14 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
         })
         .eq('id', appointment.id)
         .eq('tenant_id', job.tenant_id);
+
+      if (syncUpdateError) {
+        console.error(
+          `[syncCalendarEvent] Failed to update appointment ${appointment.id}`,
+          syncUpdateError,
+        );
+        await setSyncFailed(supabase, appointment.id, job.tenant_id);
+      }
     }
   } catch (error) {
     console.error(

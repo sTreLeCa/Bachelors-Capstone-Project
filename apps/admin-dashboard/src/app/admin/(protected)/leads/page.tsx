@@ -10,6 +10,7 @@ const STATUS_OPTIONS = ['all', 'new', 'contacted', 'converted', 'closed'] as con
 type ContactRow = {
   first_name: string | null;
   last_name: string | null;
+  full_name: string | null;
   phone_number: string;
 };
 
@@ -36,10 +37,11 @@ function formatDate(iso: string): string {
 }
 
 function formatName(contact: ContactRow | null): string {
-  const parts = [contact?.first_name, contact?.last_name].filter((p): p is string =>
-    Boolean(p && p.trim()),
-  );
-  return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
+  if (!contact) return 'Unknown contact';
+  if (contact.first_name || contact.last_name) {
+    return [contact.first_name, contact.last_name].filter(Boolean).join(' ');
+  }
+  return contact.full_name ?? 'Unknown contact';
 }
 
 function statusBadgeClass(status: string): string {
@@ -101,7 +103,7 @@ export default async function LeadsPage({ searchParams }: PageProps) {
   let query = service
     .from('leads')
     .select(
-      'id, status, problem, urgency, created_at, contacts(first_name, last_name, phone_number)',
+      'id, status, problem, urgency, created_at, contacts(first_name, last_name, full_name, phone_number)',
       { count: 'exact' },
     )
     .eq('tenant_id', tenantId)
