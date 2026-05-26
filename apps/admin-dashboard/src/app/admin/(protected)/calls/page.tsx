@@ -9,6 +9,7 @@ const ALLOWED_OUTCOMES = new Set(['booked', 'escalated', 'resolved', 'voicemail'
 type ContactRow = {
   first_name: string | null;
   last_name: string | null;
+  full_name: string | null;
   phone_number: string;
 };
 
@@ -64,8 +65,11 @@ function formatDuration(seconds: number | null): string {
 }
 
 function formatName(c: ContactRow | null): string {
-  const parts = [c?.first_name, c?.last_name].filter((p): p is string => Boolean(p && p.trim()));
-  return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
+  if (!c) return 'Unknown contact';
+  if (c.first_name || c.last_name) {
+    return [c.first_name, c.last_name].filter(Boolean).join(' ');
+  }
+  return c.full_name ?? 'Unknown contact';
 }
 
 function extractSentiment(joined: TranscriptStub[] | TranscriptStub | null): string | null {
@@ -149,7 +153,7 @@ export default async function CallsPage({ searchParams }: PageProps) {
     .select(
       `
       id, status, duration_seconds, created_at,
-      contacts ( first_name, last_name, phone_number ),
+      contacts ( first_name, last_name, full_name, phone_number ),
       call_transcripts ( sentiment )
     `,
     )

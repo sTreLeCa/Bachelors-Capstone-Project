@@ -3,6 +3,10 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@repo/db';
 import { cookies } from 'next/headers';
 
+function clearOAuthStateCookie(response: NextResponse): void {
+  response.cookies.set('oauth_state', '', { maxAge: 0, path: '/' });
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
@@ -15,15 +19,13 @@ export async function GET(request: Request) {
     const response = NextResponse.redirect(
       new URL('/admin/settings?error=InvalidState', request.url),
     );
-    response.cookies.delete('oauth_state');
+    clearOAuthStateCookie(response);
     return response;
   }
 
   if (!code) {
     return NextResponse.redirect(new URL('/admin/settings?error=NoCode', request.url));
   }
-
-  cookieStore.delete('oauth_state'); // Clear the cookie after verification
 
   // 1. Verify user is logged in
   const supabase = await createServerClient();
@@ -47,7 +49,11 @@ export async function GET(request: Request) {
 
     // 3. Store ONLY the refresh token (never the access token)
     if (!tokens.refresh_token) {
-      return NextResponse.redirect(new URL('/admin/settings?error=NoRefreshToken', request.url));
+      const response = NextResponse.redirect(
+        new URL('/admin/settings?error=NoRefreshToken', request.url),
+      );
+      clearOAuthStateCookie(response);
+      return response;
     }
 
     // Fetch the tenant_settings row ID first so we can update it
@@ -63,9 +69,17 @@ export async function GET(request: Request) {
         .eq('id', settings.id);
     }
 
-    return NextResponse.redirect(new URL('/admin/settings?calendar=connected', request.url));
+    const response = NextResponse.redirect(
+      new URL('/admin/settings?calendar=connected', request.url),
+    );
+    clearOAuthStateCookie(response);
+    return response;
   } catch (error) {
     console.error('OAuth callback error:', error);
-    return NextResponse.redirect(new URL('/admin/settings?error=OAuthFailed', request.url));
+    const response = NextResponse.redirect(
+      new URL('/admin/settings?error=OAuthFailed', request.url),
+    );
+    clearOAuthStateCookie(response);
+    return response;
   }
 }
