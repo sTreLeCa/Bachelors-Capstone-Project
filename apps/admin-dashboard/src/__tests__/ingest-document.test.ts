@@ -34,8 +34,8 @@ const STORAGE_PATH = `${TENANT_ID}/${DOC_ID}/policy.txt`;
 const BASE_JOB = {
   id: 'cccccccc-cccc-cccc-cccc-000000000001',
   tenant_id: TENANT_ID,
-  handler: 'ingest_document',
-  entity_id: DOC_ID,
+  job_type: 'ingest_document',
+  payload: { document_id: DOC_ID },
   status: 'pending',
   due_at: new Date().toISOString(),
 };

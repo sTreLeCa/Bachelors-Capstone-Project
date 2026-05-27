@@ -4,14 +4,19 @@ import { GoogleCalendarAdapter } from '@repo/google-calendar';
 export interface ScheduledJob {
   id: string;
   tenant_id: string;
-  handler: string;
-  entity_id: string; // This holds the appointment_id
+  job_type: string;
+  payload: Record<string, unknown>;
   status: string;
   due_at: string;
 }
 
 export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
   const supabase = createServiceClient();
+  const appointmentId = job.payload['appointment_id'] as string | undefined;
+
+  if (!appointmentId) {
+    throw new Error(`Missing appointment_id in payload for job ${job.id}`);
+  }
 
   try {
     const { data: appointment, error: aptError } = await supabase
@@ -23,12 +28,12 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
         contacts ( full_name, phone_number )
       `,
       )
-      .eq('id', job.entity_id)
+      .eq('id', appointmentId)
       .eq('tenant_id', job.tenant_id)
       .single();
 
     if (aptError || !appointment) {
-      console.error(`[syncCalendarEvent] Appointment ${job.entity_id} not found`);
+      console.error(`[syncCalendarEvent] Appointment ${appointmentId} not found`);
       return;
     }
 
@@ -86,10 +91,10 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
     }
   } catch (error) {
     console.error(
-      `[syncCalendarEvent] Failed to sync event for appointment ${job.entity_id}`,
+      `[syncCalendarEvent] Failed to sync event for appointment ${appointmentId}`,
       error,
     );
-    await setSyncFailed(supabase, job.entity_id, job.tenant_id);
+    await setSyncFailed(supabase, appointmentId, job.tenant_id);
   }
 }
 

@@ -89,6 +89,12 @@ async function patchDocumentMetadata(
 
 export async function ingestDocument(job: ScheduledJob): Promise<void> {
   const supabase = createServiceClient();
+  const documentId = job.payload['document_id'] as string | undefined;
+
+  if (!documentId) {
+    throw new Error(`Missing document_id in payload for job ${job.id}`);
+  }
+
   let documentMetadata: KbDocumentMetadata | null = null;
 
   try {
@@ -96,14 +102,12 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     const { data: docRaw, error: docError } = await supabase
       .from('kb_documents')
       .select('id, storage_path, metadata')
-      .eq('id', job.entity_id)
+      .eq('id', documentId)
       .eq('tenant_id', job.tenant_id)
       .single();
 
     if (docError || !docRaw) {
-      console.warn(
-        `[ingestDocument] Document ${job.entity_id} not found for tenant ${job.tenant_id}`,
-      );
+      console.warn(`[ingestDocument] Document ${documentId} not found for tenant ${job.tenant_id}`);
       return;
     }
 
@@ -180,10 +184,10 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     });
   } catch (error) {
     console.error(
-      `[ingestDocument] Failed to ingest document ${job.entity_id} for tenant ${job.tenant_id}`,
+      `[ingestDocument] Failed to ingest document ${documentId} for tenant ${job.tenant_id}`,
       error,
     );
-    await patchDocumentMetadata(supabase, job.entity_id, job.tenant_id, documentMetadata, {
+    await patchDocumentMetadata(supabase, documentId, job.tenant_id, documentMetadata, {
       status: 'failed',
     });
     throw error;
