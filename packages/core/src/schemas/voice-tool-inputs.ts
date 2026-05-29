@@ -4,8 +4,8 @@ import { URGENCY_LEVELS, MESSAGE_CHANNELS } from '../types/entities';
 // ── Shared sub-schemas ─────────────────────────────────────────────────────────
 
 const DateRangeSchema = z.object({
-  start: z.string().datetime({ offset: true }),
-  end: z.string().datetime({ offset: true }),
+  start: z.string().min(1),
+  end: z.string().min(1),
 });
 
 // ── Tool 1: lookup_customer ────────────────────────────────────────────────────
