@@ -56,10 +56,7 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
 
   const service = (svcData ?? fallbackSvc) as ServiceRow | null;
   if (!service) {
-    return buildFail(
-      `No active services configured for this tenant.`,
-      'escalate',
-    );
+    return buildFail('No active services configured for this tenant.', 'escalate');
   }
 
   const durationMs = service.duration_minutes * 60_000;
@@ -143,15 +140,17 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     }
   }
 
-  console.log(JSON.stringify({
-    tool: 'get_availability',
-    dateRange: args.date_range,
-    jobType: args.job_type,
-    service,
-    localDates,
-    offsetMin,
-    slotsFound: allSlots.length,
-  }));
+  console.log(
+    JSON.stringify({
+      tool: 'get_availability',
+      dateRange: args.date_range,
+      jobType: args.job_type,
+      service,
+      localDates,
+      offsetMin,
+      slotsFound: allSlots.length,
+    }),
+  );
 
   // 7. Sign slot tokens and cap at 6
   const slots = allSlots.slice(0, 6).map((slot) => ({

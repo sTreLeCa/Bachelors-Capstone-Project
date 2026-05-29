@@ -119,7 +119,11 @@ async function main(): Promise<void> {
 
   // 1. Delete any existing demo KB document to allow re-runs
   await db.from('kb_chunks').delete().eq('tenant_id', TENANT_ID);
-  await db.from('kb_documents').delete().eq('tenant_id', TENANT_ID).eq('title', 'Comfort Pro HVAC FAQ');
+  await db
+    .from('kb_documents')
+    .delete()
+    .eq('tenant_id', TENANT_ID)
+    .eq('title', 'Comfort Pro HVAC FAQ');
 
   // 2. Insert the parent document record
   const { data: docRaw, error: docErr } = await db

@@ -116,7 +116,13 @@ export function withVoiceTool<T>(
         trace_id: traceId,
         call_id: retellCallId,
       });
-      return NextResponse.json(buildFail('Invalid tool arguments. Please retry with the correct field names.', 'continue_intake'), { status: 200 });
+      return NextResponse.json(
+        buildFail(
+          'Invalid tool arguments. Please retry with the correct field names.',
+          'continue_intake',
+        ),
+        { status: 200 },
+      );
     }
 
     const ctx: VoiceToolContext = { tenantId, callId: retellCallId ?? '', traceId };
