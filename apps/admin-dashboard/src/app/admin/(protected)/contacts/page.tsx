@@ -79,9 +79,12 @@ export default async function ContactsPage({ searchParams }: PageProps) {
 
   const { data: contactsRaw, count } = await service
     .from('contacts')
-    .select('id, first_name, last_name, full_name, phone_number, email, zip_code, do_not_book, created_at', {
-      count: 'exact',
-    })
+    .select(
+      'id, first_name, last_name, full_name, phone_number, email, zip_code, do_not_book, created_at',
+      {
+        count: 'exact',
+      },
+    )
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })
     .range(from, to);
