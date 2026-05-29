@@ -48,7 +48,10 @@ export function withVoiceTool<T>(
     // ── 1. HMAC signature verification ────────────────────────────────────────
     const sig = req.headers.get('x-retell-signature');
     const skipVerification = process.env['SKIP_WEBHOOK_SIGNATURE'] === 'true';
-    if (!skipVerification && !verifyRetellSignature(rawBody, sig, process.env['RETELL_WEBHOOK_SECRET'] ?? '')) {
+    if (
+      !skipVerification &&
+      !verifyRetellSignature(rawBody, sig, process.env['RETELL_WEBHOOK_SECRET'] ?? '')
+    ) {
       // Service client not yet in scope — use a one-off instance for the audit.
       await writeAudit(createServiceClient(), {
         tenant_id: null,
