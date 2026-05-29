@@ -87,6 +87,7 @@ export function withVoiceTool<T>(
     const tenantId = (metadata?.['tenant_id'] ?? payload['tenant_id']) as string | undefined;
 
     if (!tenantId) {
+      console.log(JSON.stringify({ tool: toolName, error: 'missing_tenant_id', payload }));
       return NextResponse.json(buildFail('Missing tenant_id in webhook payload.', 'escalate'), {
         status: 200,
       });
@@ -156,6 +157,7 @@ export function withVoiceTool<T>(
       call_id: retellCallId,
     });
 
+    console.log(JSON.stringify({ tool: toolName, tenantId, response }));
     return NextResponse.json(response, { status: 200 });
   };
 }
