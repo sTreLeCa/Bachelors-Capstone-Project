@@ -11,11 +11,8 @@ DROP INDEX IF EXISTS kb_chunks_embedding_idx;
 ALTER TABLE kb_chunks
   ALTER COLUMN embedding TYPE vector(3072);
 
--- Recreate the index for the new dimension
-CREATE INDEX kb_chunks_embedding_idx
-  ON kb_chunks
-  USING ivfflat (embedding vector_cosine_ops)
-  WITH (lists = 100);
+-- No index recreated: IVFFlat/HNSW cap at 2000 dims; exact cosine search
+-- is sufficient for the thesis KB size (< 1000 chunks).
 
 -- Recreate the RPC function with the new input type
 CREATE OR REPLACE FUNCTION match_kb_chunks(
