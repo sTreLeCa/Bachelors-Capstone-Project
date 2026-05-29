@@ -143,6 +143,16 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     }
   }
 
+  console.log(JSON.stringify({
+    tool: 'get_availability',
+    dateRange: args.date_range,
+    jobType: args.job_type,
+    service,
+    localDates,
+    offsetMin,
+    slotsFound: allSlots.length,
+  }));
+
   // 7. Sign slot tokens and cap at 6
   const slots = allSlots.slice(0, 6).map((slot) => ({
     slot_id: signSlotId(ctx.tenantId, slot.start, slot.end),
