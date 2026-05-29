@@ -10,10 +10,9 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 
 import { createClient } from '@supabase/supabase-js';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const TENANT_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
-const EMBEDDING_MODEL = 'text-embedding-004';
+const EMBEDDING_MODEL = 'gemini-embedding-001';
 
 const url = process.env['SUPABASE_URL'] ?? '';
 const serviceKey = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '';
@@ -25,7 +24,23 @@ if (!url || !serviceKey || !geminiKey) {
 }
 
 const db = createClient(url, serviceKey, { auth: { persistSession: false } });
-const genai = new GoogleGenerativeAI(geminiKey);
+
+async function embedText(text: string): Promise<number[]> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${EMBEDDING_MODEL}:embedContent?key=${geminiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: { parts: [{ text }] } }),
+    },
+  );
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Gemini embed failed ${res.status}: ${body}`);
+  }
+  const json = (await res.json()) as { embedding: { values: number[] } };
+  return json.embedding.values;
+}
 
 // ── HVAC FAQ content ──────────────────────────────────────────────────────────
 // Each entry becomes one kb_chunk. Content is written to answer the 15
@@ -126,16 +141,13 @@ async function main(): Promise<void> {
   console.log(`  Document created: ${documentId}`);
 
   // 3. Embed and insert each chunk
-  const model = genai.getGenerativeModel({ model: EMBEDDING_MODEL });
-
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i]!;
     process.stdout.write(`  [${String(i + 1).padStart(2, '0')}/${chunks.length}] Embedding … `);
 
     let embedding: number[];
     try {
-      const result = await model.embedContent(chunk.text);
-      embedding = result.embedding.values;
+      embedding = await embedText(chunk.text);
     } catch (err) {
       console.error(`\nFailed to embed chunk ${i + 1}:`, err);
       process.exit(1);

@@ -7,7 +7,7 @@ import { createServiceClient } from '@repo/db';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EMBEDDING_MODEL = 'text-embedding-004';
+const EMBEDDING_MODEL = 'gemini-embedding-001';
 const MATCH_LIMIT = 5;
 const SIMILARITY_THRESHOLD = 0.8;
 const DO_NOT_SAY_TAG = 'DO_NOT_SAY';
