@@ -9,11 +9,7 @@ export async function DELETE(_request: Request, { params }: { params: { id: stri
   const db = createServiceClient();
 
   // Delete transcript first (FK constraint), then the call
-  await db
-    .from('call_transcripts')
-    .delete()
-    .eq('call_id', params.id)
-    .eq('tenant_id', ctx.tenantId);
+  await db.from('call_transcripts').delete().eq('call_id', params.id).eq('tenant_id', ctx.tenantId);
 
   const { error } = await db
     .from('calls')
