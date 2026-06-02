@@ -4,6 +4,7 @@ type SpeakerTurn = { role: string; text: string };
 
 type Props = {
   speakerTurns: SpeakerTurn[];
+  transcriptText?: string | null;
 };
 
 const AGENT_ROLES = new Set(['agent', 'ai_agent', 'assistant', 'ai', 'bot', 'system']);
@@ -18,8 +19,15 @@ function labelFor(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
-export default function TranscriptViewer({ speakerTurns }: Props) {
+export default function TranscriptViewer({ speakerTurns, transcriptText }: Props) {
   if (!speakerTurns || speakerTurns.length === 0) {
+    if (transcriptText) {
+      return (
+        <pre className="whitespace-pre-wrap rounded-md border border-gray-200 bg-gray-50 p-4 text-sm leading-relaxed text-gray-800">
+          {transcriptText}
+        </pre>
+      );
+    }
     return (
       <p className="rounded-md border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
         No transcript available for this call.

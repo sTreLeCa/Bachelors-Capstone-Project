@@ -9,6 +9,7 @@ type ContactRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  full_name: string | null;
   phone_number: string;
 };
 
@@ -75,7 +76,8 @@ function formatDuration(seconds: number | null): string {
 
 function formatName(c: ContactRow | null): string {
   const parts = [c?.first_name, c?.last_name].filter((p): p is string => Boolean(p && p.trim()));
-  return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
+  if (parts.length > 0) return parts.join(' ');
+  return c?.full_name?.trim() || 'Unknown contact';
 }
 
 function outcomeBadgeClass(outcome: string): string {
@@ -186,7 +188,7 @@ export default async function CallDetailPage({ params }: { params: { id: string 
     .select(
       `
       id, contact_id, status, duration_seconds, created_at,
-      contacts ( id, first_name, last_name, phone_number )
+      contacts ( id, first_name, last_name, full_name, phone_number )
     `,
     )
     .eq('id', params.id)
@@ -285,7 +287,10 @@ export default async function CallDetailPage({ params }: { params: { id: string 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <section className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm lg:col-span-3">
           <h2 className="mb-4 text-lg font-semibold text-gray-900">Transcript</h2>
-          <TranscriptViewer speakerTurns={speakerTurns} />
+          <TranscriptViewer
+            speakerTurns={speakerTurns}
+            transcriptText={transcriptRow?.transcript?.transcript_text ?? null}
+          />
         </section>
 
         <aside className="space-y-6 lg:col-span-2">

@@ -16,6 +16,7 @@ export const POST = withVoiceTool(
       .insert({
         tenant_id: ctx.tenantId,
         retell_call_id: ctx.callId,
+        contact_id: args.contact_id ?? null,
         status: args.outcome ?? 'completed',
         duration_seconds: args.duration_seconds ?? null,
       })

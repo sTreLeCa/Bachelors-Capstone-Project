@@ -70,6 +70,7 @@ export const CreateCallLogInput = z.object({
   intent: z.string().max(200).optional(),
   outcome: z.string().max(100).optional(),
   duration_seconds: z.number().int().min(0).optional(),
+  contact_id: z.string().uuid().optional(),
 });
 export type CreateCallLogInput = z.infer<typeof CreateCallLogInput>;
 
