@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
+import DeleteButton from '@/components/DeleteButton';
 
 const PAGE_SIZE = 20;
 
@@ -117,6 +118,7 @@ export default async function ContactsPage({ searchParams }: PageProps) {
               <Th>ZIP</Th>
               <Th>Status</Th>
               <Th>Created</Th>
+              <Th></Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 bg-white">
@@ -152,6 +154,13 @@ export default async function ContactsPage({ searchParams }: PageProps) {
                     )}
                   </Td>
                   <Td className="text-gray-600">{formatDate(c.created_at)}</Td>
+                  <Td>
+                    <DeleteButton
+                      endpoint={`/api/admin/contacts/${c.id}`}
+                      confirmMessage={`Delete contact ${formatName(c)}? This will also delete their leads, calls, and appointments.`}
+                      label="Delete"
+                    />
+                  </Td>
                 </tr>
               ))
             )}

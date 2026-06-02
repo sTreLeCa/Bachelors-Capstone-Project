@@ -3,12 +3,14 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import AppointmentFilters from './AppointmentFilters';
+import DeleteButton from '@/components/DeleteButton';
 
 const ALLOWED_STATUSES = new Set(['pending', 'confirmed', 'cancelled', 'completed']);
 
 type ContactRow = {
   first_name: string | null;
   last_name: string | null;
+  full_name: string | null;
 };
 
 type ServiceRow = {
@@ -57,7 +59,8 @@ function formatDateTime(iso: string): string {
 
 function formatName(c: ContactRow | null): string {
   const parts = [c?.first_name, c?.last_name].filter((p): p is string => Boolean(p && p.trim()));
-  return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
+  if (parts.length > 0) return parts.join(' ');
+  return c?.full_name?.trim() || 'Unknown contact';
 }
 
 function formatSyncStatus(s: string): string {
@@ -135,7 +138,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps) {
     .select(
       `
       id, start_time, end_time, status, sync_status,
-      contacts ( first_name, last_name ),
+      contacts ( first_name, last_name, full_name ),
       services ( name )
     `,
     )
@@ -169,6 +172,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps) {
               <Th>Service</Th>
               <Th>Status</Th>
               <Th>Sync status</Th>
+              <Th></Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 bg-white">
@@ -218,6 +222,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps) {
                           {formatSyncStatus(appt.sync_status)}
                         </span>
                       </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <DeleteButton
+                        endpoint={`/api/admin/appointments/${appt.id}`}
+                        confirmMessage="Cancel and delete this appointment? A cancellation SMS will be sent to the contact."
+                        label="Delete"
+                      />
                     </td>
                   </tr>
                 );

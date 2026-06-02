@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import TranscriptViewer from './TranscriptViewer';
 import ToolTimeline, { type AuditEvent } from './ToolTimeline';
+import DeleteButton from '@/components/DeleteButton';
 
 type ContactRow = {
   id: string;
@@ -261,6 +262,12 @@ export default async function CallDetailPage({ params }: { params: { id: string 
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold text-gray-900">{contactName}</h1>
           <span className="text-sm text-gray-500">{formatDateTime(call.created_at)}</span>
+          <DeleteButton
+            endpoint={`/api/admin/calls/${params.id}`}
+            redirectTo="/admin/calls"
+            label="Delete call"
+            confirmMessage="Delete this call and its transcript? This cannot be undone."
+          />
         </div>
       </div>
 

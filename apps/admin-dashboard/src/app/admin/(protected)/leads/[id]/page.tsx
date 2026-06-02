@@ -4,11 +4,13 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import LeadStatusDropdown from './LeadStatusDropdown';
 import AddNoteForm from './AddNoteForm';
+import DeleteButton from '@/components/DeleteButton';
 
 type ContactRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
+  full_name: string | null;
   phone_number: string;
 };
 
@@ -44,7 +46,8 @@ function formatName(contact: ContactRow | null | undefined): string {
   const parts = [contact?.first_name, contact?.last_name].filter((p): p is string =>
     Boolean(p && p.trim()),
   );
-  return parts.length > 0 ? parts.join(' ') : 'Unknown contact';
+  if (parts.length > 0) return parts.join(' ');
+  return contact?.full_name?.trim() || 'Unknown contact';
 }
 
 function statusBadgeClass(status: string): string {
@@ -95,7 +98,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
     .select(
       `
       id, status, problem, urgency, sentiment, intent, created_at, contact_id,
-      contacts ( id, first_name, last_name, phone_number )
+      contacts ( id, first_name, last_name, full_name, phone_number )
     `,
     )
     .eq('id', params.id)
@@ -133,13 +136,19 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
         <Link href="/admin/leads" className="text-sm font-medium text-blue-600 hover:text-blue-700">
           ← Back to leads
         </Link>
-        <div className="mt-2 flex items-center gap-3">
+        <div className="mt-2 flex items-center gap-3 flex-wrap">
           <h1 className="text-2xl font-semibold text-gray-900">{contactName}</h1>
           <span
             className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(lead.status)}`}
           >
             {lead.status}
           </span>
+          <DeleteButton
+            endpoint={`/api/admin/leads/${params.id}`}
+            redirectTo="/admin/leads"
+            label="Delete lead"
+            confirmMessage="Delete this lead? This cannot be undone."
+          />
         </div>
       </div>
 
