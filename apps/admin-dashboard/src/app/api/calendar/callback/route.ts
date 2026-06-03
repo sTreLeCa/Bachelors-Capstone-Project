@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@repo/db';
 import { cookies } from 'next/headers';
 
 function clearOAuthStateCookie(response: NextResponse): void {
@@ -38,7 +39,21 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL('/admin/login', request.url));
     }
 
-    // 2. Exchange code for tokens
+    // 2. Look up tenant via service client with explicit tenant_id filter
+    const service = createServiceClient();
+    const { data: tenantUser } = await service
+      .from('tenant_users')
+      .select('tenant_id')
+      .eq('user_id', user.id)
+      .single();
+
+    if (!tenantUser) {
+      return NextResponse.redirect(new URL('/admin/login', request.url));
+    }
+
+    const tenantId = (tenantUser as unknown as { tenant_id: string }).tenant_id;
+
+    // 3. Exchange code for tokens
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CALENDAR_CLIENT_ID,
       process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
@@ -47,7 +62,7 @@ export async function GET(request: Request) {
 
     const { tokens } = await oauth2Client.getToken(code);
 
-    // 3. Store ONLY the refresh token (never the access token)
+    // 4. Store ONLY the refresh token (never the access token)
     if (!tokens.refresh_token) {
       const response = NextResponse.redirect(
         new URL('/admin/settings?error=NoRefreshToken', request.url),
@@ -56,18 +71,11 @@ export async function GET(request: Request) {
       return response;
     }
 
-    // Fetch the tenant_settings row ID first so we can update it
-    // (RLS automatically scopes this SELECT to the correct tenant_id)
-    const { data: settings } = await supabase.from('tenant_settings').select('id').single();
-
-    if (settings) {
-      await supabase
-        .from('tenant_settings')
-        .update({
-          calendar_config: { refresh_token: tokens.refresh_token },
-        })
-        .eq('id', settings.id);
-    }
+    // 5. Persist refresh token — service client bypasses RLS, explicit tenant_id required
+    await service
+      .from('tenant_settings')
+      .update({ calendar_config: { refresh_token: tokens.refresh_token } })
+      .eq('tenant_id', tenantId);
 
     const response = NextResponse.redirect(
       new URL('/admin/settings?calendar=connected', request.url),
