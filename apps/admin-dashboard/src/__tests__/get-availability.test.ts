@@ -94,10 +94,14 @@ interface DbConfig {
 }
 
 function makeDb(cfg: DbConfig) {
-  // services: .select().eq().eq().maybeSingle()
+  // services: two possible chains:
+  //   .select().eq(tenant).ilike(name).maybeSingle()          — primary
+  //   .select().eq(tenant).eq(is_active).limit(1).maybeSingle() — fallback
   const svcMaybe = vi.fn().mockResolvedValue({ data: cfg.service });
-  const svcEqName = vi.fn().mockReturnValue({ maybeSingle: svcMaybe });
-  const svcEqTenant = vi.fn().mockReturnValue({ eq: svcEqName });
+  const svcLimit = vi.fn().mockReturnValue({ maybeSingle: svcMaybe });
+  const svcEqActive = vi.fn().mockReturnValue({ limit: svcLimit });
+  const svcIlike = vi.fn().mockReturnValue({ maybeSingle: svcMaybe });
+  const svcEqTenant = vi.fn().mockReturnValue({ ilike: svcIlike, eq: svcEqActive });
   const svcSelect = vi.fn().mockReturnValue({ eq: svcEqTenant });
 
   // business_hours: .select().eq()  (terminal — no maybeSingle)

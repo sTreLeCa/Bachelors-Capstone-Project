@@ -177,7 +177,7 @@ async function main(): Promise<void> {
     const docAId = (docARes.data as Record<string, unknown>)['id'] as string;
 
     // pgvector accepts a JSON-array string for the embedding column
-    const zeroVec = `[${new Array<number>(768).fill(0).join(',')}]`;
+    const zeroVec = `[${new Array<number>(3072).fill(0).join(',')}]`;
     await svc.from('kb_chunks').insert({
       tenant_id: tenantAId,
       document_id: docAId,

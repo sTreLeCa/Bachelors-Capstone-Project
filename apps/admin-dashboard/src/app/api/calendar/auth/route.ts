@@ -1,11 +1,11 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@repo/db'; // Adjust if your import path is slightly different
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { randomBytes } from 'crypto';
 
 export async function GET(request: Request) {
   // 1. Verify user is logged in
-  const supabase = await createServerClient();
+  const supabase = createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

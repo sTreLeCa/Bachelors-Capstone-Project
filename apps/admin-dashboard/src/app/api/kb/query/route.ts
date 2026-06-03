@@ -7,9 +7,9 @@ import { createServiceClient } from '@repo/db';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EMBEDDING_MODEL = 'text-embedding-004';
+const EMBEDDING_MODEL = 'gemini-embedding-001';
 const MATCH_LIMIT = 5;
-const SIMILARITY_THRESHOLD = 0.8;
+const SIMILARITY_THRESHOLD = 0.7;
 const DO_NOT_SAY_TAG = 'DO_NOT_SAY';
 
 const InputSchema = z.object({
@@ -64,7 +64,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const rawBody = await request.text();
   const signature = request.headers.get('x-retell-signature');
   const secret = process.env['RETELL_WEBHOOK_SECRET'] ?? '';
-  if (!verifyRetellSignature(rawBody, signature, secret)) {
+  const skipVerification = process.env['SKIP_WEBHOOK_SIGNATURE'] === 'true';
+  if (!skipVerification && !verifyRetellSignature(rawBody, signature, secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

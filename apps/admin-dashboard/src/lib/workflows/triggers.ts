@@ -15,7 +15,7 @@ interface JobInsert {
 /**
  * Fan out the lifecycle of background jobs for a newly booked appointment.
  *
- * Inserted jobs (all `status='pending'`, `entity_id=appointmentId`):
+ * Inserted jobs (all `status='pending'`, `payload.appointment_id=appointmentId`):
  *   1. send_confirmation     — due immediately
  *   2. send_reminder_24h     — 24h before start_time
  *   3. send_reminder_2h      —  2h before start_time

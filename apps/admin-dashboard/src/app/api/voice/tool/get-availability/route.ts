@@ -36,20 +36,27 @@ interface EmergencySlot {
 export const POST = withVoiceTool('get_availability', GetAvailabilityInput, async (args, ctx) => {
   const db = createServiceClient();
 
-  // 1. Service → duration + buffer
+  // 1. Service → duration + buffer (case-insensitive match, fallback to first active)
   const { data: svcData } = await db
     .from('services')
     .select('duration_minutes, buffer_minutes')
     .eq('tenant_id', ctx.tenantId)
-    .eq('name', args.job_type)
+    .ilike('name', args.job_type)
     .maybeSingle();
 
-  const service = svcData as ServiceRow | null;
+  const { data: fallbackSvc } = svcData
+    ? { data: null }
+    : await db
+        .from('services')
+        .select('duration_minutes, buffer_minutes')
+        .eq('tenant_id', ctx.tenantId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+
+  const service = (svcData ?? fallbackSvc) as ServiceRow | null;
   if (!service) {
-    return buildFail(
-      `No service found for job type "${args.job_type}". Please ask the caller to clarify.`,
-      'escalate',
-    );
+    return buildFail('No active services configured for this tenant.', 'escalate');
   }
 
   const durationMs = service.duration_minutes * 60_000;
@@ -132,6 +139,18 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
       }
     }
   }
+
+  console.log(
+    JSON.stringify({
+      tool: 'get_availability',
+      dateRange: args.date_range,
+      jobType: args.job_type,
+      service,
+      localDates,
+      offsetMin,
+      slotsFound: allSlots.length,
+    }),
+  );
 
   // 7. Sign slot tokens and cap at 6
   const slots = allSlots.slice(0, 6).map((slot) => ({

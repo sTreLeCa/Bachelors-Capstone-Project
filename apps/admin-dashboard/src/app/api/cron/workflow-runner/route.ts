@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@repo/db';
 import { syncCalendarEvent, type ScheduledJob } from '@/lib/jobs/sync-calendar-event';
+import { cancelCalendarEvent } from '@/lib/jobs/cancel-calendar-event';
 import { ingestDocument } from '@/lib/jobs/ingest-document';
 
 export const runtime = 'nodejs';
@@ -15,11 +16,11 @@ const BACKOFF_MINUTES: readonly number[] = [10, 60, 240];
 interface JobRow {
   id: string;
   tenant_id: string;
-  handler: string;
-  entity_id: string;
+  job_type: string;
+  payload: Record<string, unknown>;
   status: string;
   due_at: string;
-  attempt_count: number | null;
+  attempts: number;
 }
 
 interface RunSummary {
@@ -32,25 +33,37 @@ interface RunSummary {
 }
 
 async function dispatch(job: JobRow): Promise<void> {
-  switch (job.handler) {
+  switch (job.job_type) {
     case 'sync_calendar_event': {
       const handlerJob: ScheduledJob = {
         id: job.id,
         tenant_id: job.tenant_id,
-        handler: job.handler,
-        entity_id: job.entity_id,
+        job_type: job.job_type,
+        payload: job.payload,
         status: job.status,
         due_at: job.due_at,
       };
       await syncCalendarEvent(handlerJob);
       return;
     }
+    case 'cancel_calendar_event': {
+      const handlerJob: ScheduledJob = {
+        id: job.id,
+        tenant_id: job.tenant_id,
+        job_type: job.job_type,
+        payload: job.payload,
+        status: job.status,
+        due_at: job.due_at,
+      };
+      await cancelCalendarEvent(handlerJob);
+      return;
+    }
     case 'ingest_document': {
       const handlerJob: ScheduledJob = {
         id: job.id,
         tenant_id: job.tenant_id,
-        handler: job.handler,
-        entity_id: job.entity_id,
+        job_type: job.job_type,
+        payload: job.payload,
         status: job.status,
         due_at: job.due_at,
       };
@@ -62,11 +75,11 @@ async function dispatch(job: JobRow): Promise<void> {
     case 'send_reminder_2h':
     case 'send_review_request':
       console.log(
-        `[workflow-runner] (mock) ${job.handler} -> appointment=${job.entity_id} tenant=${job.tenant_id}`,
+        `[workflow-runner] (mock) ${job.job_type} -> payload=${JSON.stringify(job.payload)} tenant=${job.tenant_id}`,
       );
       return;
     default:
-      throw new Error(`Unknown handler: ${job.handler}`);
+      throw new Error(`Unknown job_type: ${job.job_type}`);
   }
 }
 
@@ -92,7 +105,7 @@ export async function GET(request: Request): Promise<Response> {
   // 1. Pull a batch of due, pending jobs.
   const { data: jobsRaw, error: selectError } = await db
     .from('scheduled_jobs')
-    .select('id, tenant_id, handler, entity_id, status, due_at, attempt_count')
+    .select('id, tenant_id, job_type, payload, status, due_at, attempts')
     .eq('status', 'pending')
     .lte('due_at', nowIso)
     .order('due_at', { ascending: true })
@@ -110,7 +123,6 @@ export async function GET(request: Request): Promise<Response> {
 
   for (const job of jobs) {
     // 2. Best-effort lock: only the runner that flips pending→processing owns it.
-    // @ts-expect-error - scheduled_jobs.status enum + column rename pending migration
     const { data: lockedRaw, error: lockError } = await db
       .from('scheduled_jobs')
       .update({ status: 'processing' })
@@ -128,27 +140,19 @@ export async function GET(request: Request): Promise<Response> {
     try {
       await dispatch(job);
 
-      // @ts-expect-error - scheduled_jobs missing `completed_at` column (pending migration)
-      await db
-        .from('scheduled_jobs')
-        .update({
-          status: 'completed',
-          completed_at: new Date().toISOString(),
-        })
-        .eq('id', job.id);
+      await db.from('scheduled_jobs').update({ status: 'completed' }).eq('id', job.id);
 
       summary.succeeded += 1;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
-      const nextAttempt = (job.attempt_count ?? 0) + 1;
+      const nextAttempt = (job.attempts ?? 0) + 1;
 
       if (nextAttempt >= MAX_ATTEMPTS) {
-        // @ts-expect-error - scheduled_jobs uses `attempt_count` + `dead_letter` status (pending migration; schema has `attempts`)
         await db
           .from('scheduled_jobs')
           .update({
             status: 'dead_letter',
-            attempt_count: nextAttempt,
+            attempts: nextAttempt,
             last_error: errorMessage,
           })
           .eq('id', job.id);
@@ -158,12 +162,11 @@ export async function GET(request: Request): Promise<Response> {
           BACKOFF_MINUTES[nextAttempt - 1] ?? BACKOFF_MINUTES[BACKOFF_MINUTES.length - 1] ?? 240;
         const nextDueAt = new Date(Date.now() + backoffMinutes * 60_000).toISOString();
 
-        // @ts-expect-error - scheduled_jobs uses `attempt_count` (pending migration; schema has `attempts`)
         await db
           .from('scheduled_jobs')
           .update({
             status: 'pending',
-            attempt_count: nextAttempt,
+            attempts: nextAttempt,
             due_at: nextDueAt,
             last_error: errorMessage,
           })

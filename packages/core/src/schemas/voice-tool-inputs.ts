@@ -4,8 +4,8 @@ import { URGENCY_LEVELS, MESSAGE_CHANNELS } from '../types/entities';
 // ── Shared sub-schemas ─────────────────────────────────────────────────────────
 
 const DateRangeSchema = z.object({
-  start: z.string().datetime({ offset: true }),
-  end: z.string().datetime({ offset: true }),
+  start: z.string().min(1),
+  end: z.string().min(1),
 });
 
 // ── Tool 1: lookup_customer ────────────────────────────────────────────────────
@@ -70,6 +70,7 @@ export const CreateCallLogInput = z.object({
   intent: z.string().max(200).optional(),
   outcome: z.string().max(100).optional(),
   duration_seconds: z.number().int().min(0).optional(),
+  contact_id: z.string().uuid().optional(),
 });
 export type CreateCallLogInput = z.infer<typeof CreateCallLogInput>;
 

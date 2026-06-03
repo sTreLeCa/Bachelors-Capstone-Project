@@ -35,7 +35,7 @@ import path from 'path';
 // ── Configuration ─────────────────────────────────────────────────────────────
 
 const API_URL = process.env['API_URL'] ?? 'http://localhost:3000';
-const TENANT_ID = '00000000-0000-0000-0000-000000000001';
+const TENANT_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
 const WEBHOOK_SECRET = process.env['RETELL_WEBHOOK_SECRET'] ?? '';
 const PASS_THRESHOLD = 27;
 const REQUEST_DELAY_MS = 200; // throttles Gemini embedContent rate limits

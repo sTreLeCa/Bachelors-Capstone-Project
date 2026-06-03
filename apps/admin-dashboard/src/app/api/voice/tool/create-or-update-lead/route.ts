@@ -11,8 +11,8 @@ export const POST = withVoiceTool(
       normalizedPhone = normalizePhone(args.phone);
     } catch {
       return buildFail(
-        'Phone number is not a valid US number. Please ask the caller to repeat their 10-digit number.',
-        'escalate',
+        'Phone number could not be parsed. Please ask the caller to repeat their phone number including country code.',
+        'continue_intake',
       );
     }
 
