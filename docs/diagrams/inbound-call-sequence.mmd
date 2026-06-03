@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor Caller
+    participant Agent as Retell "Dumb Agent"
+    participant API as Next.js "Smart Server"
+    participant DB as Supabase PostgreSQL
+    participant WF as Workflow Runner
+    participant CAL as Google Calendar
+
+    Caller->>Agent: Inbound call starts
+
+    Agent->>API: lookup_customer(phone)
+    API->>DB: Find contact by tenant + phone
+    DB-->>API: Contact / not found
+    API-->>Agent: next_action + instructions
+
+    Agent->>API: check_service_area(zip)
+    API->>DB: Validate tenant zip coverage
+    DB-->>API: Eligible / not eligible
+    API-->>Agent: continue_intake or decline_politely
+
+    Agent->>API: create_or_update_lead(...)
+    API->>DB: Upsert contact + insert lead
+    DB-->>API: lead_id
+    API-->>Agent: lead_id + confirm
+
+    Agent->>API: get_availability(date_range, job_type, urgency)
+    API->>DB: Read business hours + existing appointments
+    DB-->>API: Candidate slots
+    API-->>Agent: slots + offer_slots
+
+    Agent->>API: book_appointment(slot_id, lead_id, job_type)
+    API->>DB: Insert appointment (overlap-safe)
+    API->>DB: Enqueue scheduled_jobs
+    DB-->>API: appointment_id
+    API-->>Agent: Appointment confirmed
+    Agent-->>Caller: Confirmation spoken to caller
+
+    Agent->>API: create_call_log(transcript, summary, sentiment, intent, outcome)
+    API->>DB: Insert calls + call_transcripts + audit_events
+    API-->>Agent: end_call
+
+    Note over API,WF: Smart Server drives next_action decisions
+    WF->>CAL: sync_calendar_event (async)

@@ -1,0 +1,27 @@
+flowchart LR
+    Caller[Caller] -->|Phone Call| Retell[Retell AI Voice Agent]
+    Retell -->|Tool Webhooks| NextAPI[Next.js API / Smart Server]
+
+    subgraph Core["Platform Core"]
+        NextAPI -->|CRUD + RPC| DB[(Supabase PostgreSQL)]
+        NextAPI -->|Upload/Download Docs| Storage[(Supabase Storage)]
+        NextAPI -->|Enqueue/Run Jobs| Runner[Workflow Runner / Cron]
+    end
+
+    NextAPI -->|Calendar OAuth + Events| GCal[Google Calendar API]
+    NextAPI -->|SMS Send + Delivery Webhooks| Twilio[Twilio]
+
+    subgraph RAG["RAG Pipeline"]
+        Storage --> Ingest[Document Ingestion Job]
+        Ingest --> Embedding[Gemini text-embedding-004]
+        Embedding --> KB[(kb_documents + kb_chunks / pgvector)]
+        NextAPI -->|/api/kb/query| KB
+        KB --> NextAPI
+    end
+
+    Runner -->|sync_calendar_event| GCal
+    Runner -->|send_confirmation / reminders| Twilio
+    Runner -->|ingest_document| Ingest
+
+    DB --> Dashboard[Admin Dashboard]
+    Dashboard -->|Manage Leads/Appointments/Calls| NextAPI

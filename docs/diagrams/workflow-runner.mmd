@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> pending: scheduled_jobs row created
+
+    pending --> processing: cron picks due job\nstatus='pending' and due_at<=now()
+    processing --> completed: handler succeeds\nset status='completed'
+
+    processing --> pending: handler fails, attempts < max_attempts\nincrement attempts + backoff due_at
+    processing --> dead_letter: handler fails, attempts >= max_attempts\nset status='dead_letter'
+
+    completed --> [*]
+    dead_letter --> [*]

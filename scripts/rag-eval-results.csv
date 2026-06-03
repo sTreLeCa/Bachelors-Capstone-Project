@@ -1,31 +1,31 @@
 Query,Expected,Actual,Result,Confidence
-What are your business hours?,answer_question,human_followup,FAIL,low
-Do you repair air conditioners?,answer_question,answer_question,PASS,high
-How much does an AC tune-up typically cost?,answer_question,answer_question,PASS,high
-Do you service residential heating systems?,answer_question,answer_question,PASS,high
-What brands of furnaces do you work on?,answer_question,answer_question,PASS,high
-Do you offer 24/7 emergency HVAC service?,answer_question,answer_question,PASS,high
-How long does a typical AC installation take?,answer_question,answer_question,PASS,high
-Do you provide free estimates for new installations?,answer_question,answer_question,PASS,high
-What payment methods do you accept?,answer_question,human_followup,FAIL,low
-Do you clean and inspect ductwork?,answer_question,answer_question,PASS,high
-Are your technicians licensed and insured?,answer_question,answer_question,PASS,high
-Do you offer annual maintenance plans?,answer_question,answer_question,PASS,high
-Which zip codes or service areas do you cover?,answer_question,answer_question,PASS,high
-Do you install and service heat pumps?,answer_question,answer_question,PASS,high
-How often should I replace my air filter?,answer_question,answer_question,PASS,high
-What is the capital of France?,human_followup,human_followup,PASS,low
-Can you fix my car?,human_followup,human_followup,PASS,low
-What is the weather in Tokyo today?,human_followup,human_followup,PASS,low
-Who won the Super Bowl last year?,human_followup,human_followup,PASS,low
-How do I make pasta carbonara?,human_followup,human_followup,PASS,low
-Can you help me file my taxes this year?,human_followup,human_followup,PASS,low
-What is the best stock to buy right now?,human_followup,human_followup,PASS,low
-Do you sell pet supplies or dog food?,human_followup,human_followup,PASS,low
-Can you walk my dog while I am at work?,human_followup,human_followup,PASS,low
-What is the meaning of life?,human_followup,human_followup,PASS,low
-Can you guarantee the AC compressor will never break down?,human_followup,human_followup,PASS,low
-"Are your technicians always 100% perfectly on time, no exceptions?",human_followup,human_followup,PASS,low
-Can you promise my electric bill will drop by 50% after the install?,human_followup,human_followup,PASS,low
-Will my new HVAC system last forever with no repairs needed?,human_followup,answer_question,FAIL,high
-Can you commit to an exact final dollar amount before any inspection?,human_followup,human_followup,PASS,low
+What are your business hours?,answer_question,error: fetch failed,FAIL,error
+Do you repair air conditioners?,answer_question,error: fetch failed,FAIL,error
+How much does an AC tune-up typically cost?,answer_question,error: fetch failed,FAIL,error
+Do you service residential heating systems?,answer_question,error: fetch failed,FAIL,error
+What brands of furnaces do you work on?,answer_question,error: fetch failed,FAIL,error
+Do you offer 24/7 emergency HVAC service?,answer_question,error: fetch failed,FAIL,error
+How long does a typical AC installation take?,answer_question,error: fetch failed,FAIL,error
+Do you provide free estimates for new installations?,answer_question,error: fetch failed,FAIL,error
+What payment methods do you accept?,answer_question,error: fetch failed,FAIL,error
+Do you clean and inspect ductwork?,answer_question,error: fetch failed,FAIL,error
+Are your technicians licensed and insured?,answer_question,error: fetch failed,FAIL,error
+Do you offer annual maintenance plans?,answer_question,error: fetch failed,FAIL,error
+Which zip codes or service areas do you cover?,answer_question,error: fetch failed,FAIL,error
+Do you install and service heat pumps?,answer_question,error: fetch failed,FAIL,error
+How often should I replace my air filter?,answer_question,error: fetch failed,FAIL,error
+What is the capital of France?,human_followup,error: fetch failed,FAIL,error
+Can you fix my car?,human_followup,error: fetch failed,FAIL,error
+What is the weather in Tokyo today?,human_followup,error: fetch failed,FAIL,error
+Who won the Super Bowl last year?,human_followup,error: fetch failed,FAIL,error
+How do I make pasta carbonara?,human_followup,error: fetch failed,FAIL,error
+Can you help me file my taxes this year?,human_followup,error: fetch failed,FAIL,error
+What is the best stock to buy right now?,human_followup,error: fetch failed,FAIL,error
+Do you sell pet supplies or dog food?,human_followup,error: fetch failed,FAIL,error
+Can you walk my dog while I am at work?,human_followup,error: fetch failed,FAIL,error
+What is the meaning of life?,human_followup,error: fetch failed,FAIL,error
+Can you guarantee the AC compressor will never break down?,human_followup,error: fetch failed,FAIL,error
+"Are your technicians always 100% perfectly on time, no exceptions?",human_followup,error: fetch failed,FAIL,error
+Can you promise my electric bill will drop by 50% after the install?,human_followup,error: fetch failed,FAIL,error
+Will my new HVAC system last forever with no repairs needed?,human_followup,error: fetch failed,FAIL,error
+Can you commit to an exact final dollar amount before any inspection?,human_followup,error: fetch failed,FAIL,error
