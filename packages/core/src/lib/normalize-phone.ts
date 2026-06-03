@@ -4,8 +4,7 @@
  *   - E.164 with leading +  (e.g. +995577395834, +17542562546) → returned as-is
  *   - 10 digits (US)        → prepends "+1"
  *   - 11 digits starting 1  → prepends "+"
- *   - 7–15 digits (intl)    → prepends "+"
- * Throws if the digit count is outside the ITU-T E.164 range (7–15).
+ * Throws if the input doesn't match one of those forms.
  */
 export function normalizePhone(raw: string): string {
   const stripped = raw.trim();
@@ -25,10 +24,6 @@ export function normalizePhone(raw: string): string {
   }
 
   if (digits.length === 11 && digits.startsWith('1')) {
-    return `+${digits}`;
-  }
-
-  if (digits.length >= 7 && digits.length <= 15) {
     return `+${digits}`;
   }
 
