@@ -84,8 +84,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     console.error('OAuth callback error:', error);
-    return NextResponse.redirect(
-      new URL('/admin/settings?error=OAuthFailed', request.url),
-    );
+    return NextResponse.redirect(new URL('/admin/settings?error=OAuthFailed', request.url));
   }
 }
