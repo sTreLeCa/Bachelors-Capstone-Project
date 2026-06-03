@@ -1,0 +1,17 @@
+flowchart TB
+    A[Inbound Request / Background Job] --> B[Layer 4: Application Scoping]
+    B --> B1["Every query explicitly filters: .eq('tenant_id', tenantId)"]
+    B --> C[Layer 1: Schema tenant_id]
+    C --> C1["All business tables carry tenant_id NOT NULL"]
+    C --> D[Layer 2: RLS Policies]
+    D --> D1["JWT tenant claim gates SELECT/INSERT/UPDATE/DELETE for authenticated users"]
+    D --> E[Layer 3: Composite Foreign Keys]
+    E --> E1["FK pattern: (tenant_id, foreign_id) references parent(tenant_id, id)"]
+    E --> F[(Supabase PostgreSQL)]
+    F --> G[Result scoped to exactly one tenant]
+
+    H[Cross-tenant access attempt] --> I{Blocked?}
+    I -->|Application layer misses scope| D
+    I -->|RLS bypass via service role code path| C
+    I -->|Mismatched tenant in FK write| E
+    I -->|All layers pass| J[Allowed only for the same tenant]

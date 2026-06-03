@@ -1,0 +1,232 @@
+erDiagram
+    %% 23 tables grouped into 8 logical domains
+    %% Tenancy (2): tenants, tenant_users
+    %% Configuration (6): tenant_settings, business_hours, holiday_closures, service_areas, services, message_templates
+    %% CRM (5): contacts, leads, jobs, appointments, notes
+    %% Communications (3): calls, call_transcripts, messages
+    %% Automation (3): workflows, workflow_runs, scheduled_jobs
+    %% Knowledge Base (2): kb_documents, kb_chunks
+    %% Audit (1): audit_events
+    %% Idempotency (1): idempotency_keys
+
+    TENANTS {
+      uuid id PK
+      text name
+      text slug
+      timestamptz created_at
+    }
+    TENANT_USERS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid user_id
+      text role
+      timestamptz created_at
+    }
+
+    TENANT_SETTINGS {
+      uuid id PK
+      uuid tenant_id FK
+      jsonb booking_rules
+      jsonb calendar_config
+      jsonb notification_config
+      text referral_message
+      timestamptz created_at
+    }
+    BUSINESS_HOURS {
+      uuid id PK
+      uuid tenant_id FK
+      smallint day_of_week
+      time open_time
+      time close_time
+      boolean is_closed
+    }
+    HOLIDAY_CLOSURES {
+      uuid id PK
+      uuid tenant_id FK
+      date date
+      text name
+      boolean is_recurring
+    }
+    SERVICE_AREAS {
+      uuid id PK
+      uuid tenant_id FK
+      text zip_code
+    }
+    SERVICES {
+      uuid id PK
+      uuid tenant_id FK
+      text name
+      int duration_minutes
+      int buffer_minutes
+      boolean is_inquiry_only
+    }
+    MESSAGE_TEMPLATES {
+      uuid id PK
+      uuid tenant_id FK
+      text slug
+      text channel
+      text body
+    }
+
+    CONTACTS {
+      uuid id PK
+      uuid tenant_id FK
+      text full_name
+      text phone_number
+      text zip_code
+    }
+    LEADS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid contact_id FK
+      text status
+      text problem
+      text urgency
+      text sentiment
+      text intent
+    }
+    JOBS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid lead_id FK
+      uuid contact_id FK
+      text status
+    }
+    APPOINTMENTS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid contact_id FK
+      uuid service_id FK
+      uuid lead_id FK
+      uuid job_id FK
+      timestamptz start_time
+      timestamptz end_time
+      text status
+      text sync_status
+      text external_event_id
+    }
+    NOTES {
+      uuid id PK
+      uuid tenant_id FK
+      text entity_type
+      uuid entity_id
+      text body
+      uuid author_id
+    }
+
+    CALLS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid contact_id FK
+      text retell_call_id
+      text status
+      int duration_seconds
+    }
+    CALL_TRANSCRIPTS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid call_id FK
+      jsonb transcript
+      text summary
+      text sentiment
+      text intent
+    }
+    MESSAGES {
+      uuid id PK
+      uuid tenant_id FK
+      uuid contact_id FK
+      uuid template_id FK
+      text channel
+      text status
+    }
+
+    WORKFLOWS {
+      uuid id PK
+      uuid tenant_id FK
+      text name
+      text trigger
+      jsonb steps
+    }
+    WORKFLOW_RUNS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid workflow_id FK
+      text entity_type
+      uuid entity_id
+      text status
+    }
+    SCHEDULED_JOBS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid workflow_run_id FK
+      text job_type
+      jsonb payload
+      text status
+      timestamptz due_at
+      int attempts
+    }
+
+    KB_DOCUMENTS {
+      uuid id PK
+      uuid tenant_id FK
+      text title
+      text storage_path
+      jsonb metadata
+      text status
+    }
+    KB_CHUNKS {
+      uuid id PK
+      uuid tenant_id FK
+      uuid document_id FK
+      int chunk_index
+      text chunk_text
+      vector embedding
+      jsonb metadata
+    }
+
+    AUDIT_EVENTS {
+      uuid id PK
+      uuid tenant_id FK
+      text actor
+      text action
+      jsonb metadata
+      uuid call_id
+    }
+
+    IDEMPOTENCY_KEYS {
+      text key PK
+      uuid tenant_id FK
+      jsonb response
+      timestamptz expires_at
+    }
+
+    TENANTS ||--o{ TENANT_USERS : has
+    TENANTS ||--o| TENANT_SETTINGS : has
+    TENANTS ||--o{ BUSINESS_HOURS : configures
+    TENANTS ||--o{ HOLIDAY_CLOSURES : defines
+    TENANTS ||--o{ SERVICE_AREAS : covers
+    TENANTS ||--o{ SERVICES : offers
+    TENANTS ||--o{ MESSAGE_TEMPLATES : owns
+
+    TENANTS ||--o{ CONTACTS : owns
+    CONTACTS ||--o{ LEADS : creates
+    LEADS ||--o{ JOBS : converts_to
+    CONTACTS ||--o{ JOBS : assigned_to
+    CONTACTS ||--o{ APPOINTMENTS : books
+    SERVICES ||--o{ APPOINTMENTS : for
+    LEADS ||--o{ APPOINTMENTS : originates
+    JOBS ||--o{ APPOINTMENTS : links
+    TENANTS ||--o{ NOTES : owns
+
+    CONTACTS ||--o{ CALLS : calls
+    CALLS ||--|| CALL_TRANSCRIPTS : has
+    CONTACTS ||--o{ MESSAGES : receives
+    MESSAGE_TEMPLATES ||--o{ MESSAGES : renders
+
+    WORKFLOWS ||--o{ WORKFLOW_RUNS : instantiates
+    WORKFLOW_RUNS ||--o{ SCHEDULED_JOBS : enqueues
+
+    KB_DOCUMENTS ||--o{ KB_CHUNKS : chunks
+
+    TENANTS ||--o{ AUDIT_EVENTS : logs
+    TENANTS ||--o{ IDEMPOTENCY_KEYS : caches

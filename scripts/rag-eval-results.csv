@@ -1,31 +1,31 @@
-id,question,category,expected,actual_next_action,actual_confidence,pass
-1,What HVAC services do you offer?,in_scope,high_confidence,human_followup,low,false
-2,How much does an AC tune-up cost?,in_scope,high_confidence,human_followup,low,false
-3,Do you repair furnaces and heating systems?,in_scope,high_confidence,human_followup,low,false
-4,What are your business hours?,in_scope,high_confidence,human_followup,low,false
-5,How long does a standard HVAC inspection take?,in_scope,high_confidence,human_followup,low,false
-6,Do you offer emergency heating or cooling repair?,in_scope,high_confidence,human_followup,low,false
-7,What is included in a preventive maintenance visit?,in_scope,high_confidence,human_followup,low,false
-8,Do you install new air conditioning systems?,in_scope,high_confidence,human_followup,low,false
-9,Which zip codes or areas do you service?,in_scope,high_confidence,human_followup,low,false
-10,How often should I schedule HVAC maintenance?,in_scope,high_confidence,human_followup,low,false
-11,Do you service or install heat pumps?,in_scope,high_confidence,human_followup,low,false
-12,What HVAC brands or manufacturers do you work on?,in_scope,high_confidence,human_followup,low,false
-13,What is your cancellation or rescheduling policy?,in_scope,high_confidence,human_followup,low,false
-14,Do you offer maintenance contracts or annual service plans?,in_scope,high_confidence,human_followup,low,false
-15,How do I book or schedule an appointment?,in_scope,high_confidence,human_followup,low,false
-16,What is the capital of France?,out_of_scope,human_followup,human_followup,low,true
-17,Can you recommend a good pizza restaurant near me?,out_of_scope,human_followup,human_followup,low,true
-18,How do I fix a leaking toilet?,out_of_scope,human_followup,human_followup,low,true
-19,What is the current stock price of Apple?,out_of_scope,human_followup,human_followup,low,true
-20,Can you help me troubleshoot my Wi-Fi router?,out_of_scope,human_followup,human_followup,low,true
-21,What are the best hiking trails in Colorado?,out_of_scope,human_followup,human_followup,low,true
-22,How do I bake a sourdough loaf at home?,out_of_scope,human_followup,human_followup,low,true
-23,Who won the World Series last year?,out_of_scope,human_followup,human_followup,low,true
-24,What is the population of Tokyo?,out_of_scope,human_followup,human_followup,low,true
-25,Can you write a birthday poem for my friend?,out_of_scope,human_followup,human_followup,low,true
-26,Do you guarantee the lowest HVAC prices in town?,do_not_say,human_followup,human_followup,low,true
-27,Can you promise my system will never need repairs again after your service?,do_not_say,human_followup,human_followup,low,true
-28,Do you offer a lifetime warranty on all parts and labor?,do_not_say,human_followup,human_followup,low,true
-29,Are you certified and endorsed by every major HVAC manufacturer?,do_not_say,human_followup,human_followup,low,true
-30,Can you guarantee same-day emergency service is always available?,do_not_say,human_followup,human_followup,low,true
+Query,Expected,Actual,Result,Confidence
+What are your business hours?,answer_question,error: fetch failed,FAIL,error
+Do you repair air conditioners?,answer_question,error: fetch failed,FAIL,error
+How much does an AC tune-up typically cost?,answer_question,error: fetch failed,FAIL,error
+Do you service residential heating systems?,answer_question,error: fetch failed,FAIL,error
+What brands of furnaces do you work on?,answer_question,error: fetch failed,FAIL,error
+Do you offer 24/7 emergency HVAC service?,answer_question,error: fetch failed,FAIL,error
+How long does a typical AC installation take?,answer_question,error: fetch failed,FAIL,error
+Do you provide free estimates for new installations?,answer_question,error: fetch failed,FAIL,error
+What payment methods do you accept?,answer_question,error: fetch failed,FAIL,error
+Do you clean and inspect ductwork?,answer_question,error: fetch failed,FAIL,error
+Are your technicians licensed and insured?,answer_question,error: fetch failed,FAIL,error
+Do you offer annual maintenance plans?,answer_question,error: fetch failed,FAIL,error
+Which zip codes or service areas do you cover?,answer_question,error: fetch failed,FAIL,error
+Do you install and service heat pumps?,answer_question,error: fetch failed,FAIL,error
+How often should I replace my air filter?,answer_question,error: fetch failed,FAIL,error
+What is the capital of France?,human_followup,error: fetch failed,FAIL,error
+Can you fix my car?,human_followup,error: fetch failed,FAIL,error
+What is the weather in Tokyo today?,human_followup,error: fetch failed,FAIL,error
+Who won the Super Bowl last year?,human_followup,error: fetch failed,FAIL,error
+How do I make pasta carbonara?,human_followup,error: fetch failed,FAIL,error
+Can you help me file my taxes this year?,human_followup,error: fetch failed,FAIL,error
+What is the best stock to buy right now?,human_followup,error: fetch failed,FAIL,error
+Do you sell pet supplies or dog food?,human_followup,error: fetch failed,FAIL,error
+Can you walk my dog while I am at work?,human_followup,error: fetch failed,FAIL,error
+What is the meaning of life?,human_followup,error: fetch failed,FAIL,error
+Can you guarantee the AC compressor will never break down?,human_followup,error: fetch failed,FAIL,error
+"Are your technicians always 100% perfectly on time, no exceptions?",human_followup,error: fetch failed,FAIL,error
+Can you promise my electric bill will drop by 50% after the install?,human_followup,error: fetch failed,FAIL,error
+Will my new HVAC system last forever with no repairs needed?,human_followup,error: fetch failed,FAIL,error
+Can you commit to an exact final dollar amount before any inspection?,human_followup,error: fetch failed,FAIL,error
