@@ -102,7 +102,8 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     new Date(a.end_time).getTime() + bufferMs,
   ]);
 
-  // 5. Generate slots per day
+  // 5. Generate slots per day — only future slots
+  const nowMs = Date.now();
   const allSlots: { start: string; end: string }[] = [];
 
   for (const date of localDates) {
@@ -117,7 +118,7 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     const closeMs = localTimeToUtcMs(date, hours.close_time, offsetMin);
     const dayBusy = busyIntervals.filter(([s, e]) => s < closeMs && e > openMs);
     const free = subtractBusy(openMs, closeMs, dayBusy);
-    allSlots.push(...sliceSlots(free, durationMs));
+    allSlots.push(...sliceSlots(free, durationMs).filter(s => new Date(s.start).getTime() > nowMs));
   }
 
   // 6. Emergency reserved slots (only queried when urgency = emergency)

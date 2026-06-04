@@ -1,5 +1,7 @@
 import { google } from 'googleapis';
 import { NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import { cookies } from 'next/headers';
