@@ -40,7 +40,7 @@ export function withVoiceTool<T>(
   toolName: string,
   schema: ZodType<T>,
   handler: (args: T, ctx: VoiceToolContext) => Promise<ToolResponse>,
-  options: { idempotent?: boolean } = {},
+  options: { idempotent?: boolean; idempotencyKeySuffix?: (args: T) => string } = {},
 ): (req: NextRequest) => Promise<NextResponse> {
   return async (req: NextRequest): Promise<NextResponse> => {
     const rawBody = await req.text();
@@ -133,7 +133,8 @@ export function withVoiceTool<T>(
     let response: ToolResponse;
     try {
       if (options.idempotent && retellCallId) {
-        const idempotencyKey = `${retellCallId}:${toolName}`;
+        const suffix = options.idempotencyKeySuffix ? `:${options.idempotencyKeySuffix(parsed.data)}` : '';
+        const idempotencyKey = `${retellCallId}:${toolName}${suffix}`;
         const { result, cached } = await withIdempotency(db, idempotencyKey, tenantId, () =>
           handler(parsed.data, ctx),
         );

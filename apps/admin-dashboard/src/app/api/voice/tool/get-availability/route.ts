@@ -123,21 +123,25 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
 
   // 6. Emergency reserved slots (only queried when urgency = emergency)
   if (args.urgency === 'emergency' && allSlots.length < 6) {
-    const { data: settingsData } = await db
-      .from('tenant_settings')
-      .select('booking_rules')
-      .eq('tenant_id', ctx.tenantId)
-      .maybeSingle();
+    try {
+      const { data: settingsData } = await db
+        .from('tenant_settings')
+        .select('booking_rules')
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle();
 
-    const rules = (settingsData as { booking_rules: unknown } | null)?.booking_rules as
-      | { emergency_slots?: EmergencySlot[] }
-      | undefined;
+      const rules = (settingsData as { booking_rules: unknown } | null)?.booking_rules as
+        | { emergency_slots?: EmergencySlot[] }
+        | undefined;
 
-    for (const slot of rules?.emergency_slots ?? []) {
-      if (allSlots.length >= 6) break;
-      if (!allSlots.some((s) => s.start === slot.start)) {
-        allSlots.push({ start: slot.start, end: slot.end });
+      for (const slot of rules?.emergency_slots ?? []) {
+        if (allSlots.length >= 6) break;
+        if (!allSlots.some((s) => s.start === slot.start)) {
+          allSlots.push({ start: slot.start, end: slot.end });
+        }
       }
+    } catch {
+      // Emergency slot config missing or malformed — continue with regular slots
     }
   }
 
