@@ -6,9 +6,11 @@ export const POST = withVoiceTool(
   'create_or_update_lead',
   CreateOrUpdateLeadInput,
   async (args, ctx) => {
+    // Prefer the number the caller wants confirmations sent to; fall back to caller ID.
     let normalizedPhone: string;
     try {
-      normalizedPhone = normalizePhone(ctx.fromNumber);
+      const raw = args.phone ?? ctx.fromNumber;
+      normalizedPhone = normalizePhone(raw);
     } catch {
       return buildFail(
         'Unable to identify caller phone number.',
