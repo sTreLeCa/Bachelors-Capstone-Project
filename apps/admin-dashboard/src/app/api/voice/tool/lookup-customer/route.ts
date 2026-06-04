@@ -25,7 +25,7 @@ export const POST = withVoiceTool('lookup_customer', LookupCustomerInput, async 
   if (contact === null || contact === undefined) {
     return buildSuccess(
       { is_new: true, phone: normalizedPhone },
-      'This is a new caller. Ask for their ZIP code to verify service area.',
+      'This is a new caller. STOP and ask the caller for their ZIP code before doing anything else. Do NOT call check_service_area until the caller tells you their ZIP code.',
       'ask_zip',
     );
   }
