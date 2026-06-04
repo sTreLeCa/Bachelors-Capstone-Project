@@ -2,13 +2,13 @@ import { LookupCustomerInput, buildSuccess, buildFail, normalizePhone } from '@r
 import { createServiceClient } from '@repo/db';
 import { withVoiceTool } from '@/lib/voice-tool-handler';
 
-export const POST = withVoiceTool('lookup_customer', LookupCustomerInput, async (args, ctx) => {
+export const POST = withVoiceTool('lookup_customer', LookupCustomerInput, async (_args, ctx) => {
   let normalizedPhone: string;
   try {
-    normalizedPhone = normalizePhone(args.phone);
+    normalizedPhone = normalizePhone(ctx.fromNumber);
   } catch {
     return buildFail(
-      'Phone number could not be parsed. Please ask the caller to repeat their phone number including country code.',
+      'Unable to identify caller phone number. Please ask the caller for their phone number including country code.',
       'continue_intake',
     );
   }

@@ -8,10 +8,10 @@ export const POST = withVoiceTool(
   async (args, ctx) => {
     let normalizedPhone: string;
     try {
-      normalizedPhone = normalizePhone(args.phone);
+      normalizedPhone = normalizePhone(ctx.fromNumber);
     } catch {
       return buildFail(
-        'Phone number could not be parsed. Please ask the caller to repeat their phone number including country code.',
+        'Unable to identify caller phone number.',
         'continue_intake',
       );
     }
