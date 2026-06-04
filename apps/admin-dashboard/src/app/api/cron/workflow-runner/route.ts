@@ -3,6 +3,7 @@ import { createServiceClient } from '@repo/db';
 import { syncCalendarEvent, type ScheduledJob } from '@/lib/jobs/sync-calendar-event';
 import { cancelCalendarEvent } from '@/lib/jobs/cancel-calendar-event';
 import { ingestDocument } from '@/lib/jobs/ingest-document';
+import { sendSmsNotification } from '@/lib/jobs/send-sms-notification';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,11 +74,18 @@ async function dispatch(job: JobRow): Promise<void> {
     case 'send_confirmation':
     case 'send_reminder_24h':
     case 'send_reminder_2h':
-    case 'send_review_request':
-      console.log(
-        `[workflow-runner] (mock) ${job.job_type} -> payload=${JSON.stringify(job.payload)} tenant=${job.tenant_id}`,
-      );
+    case 'send_review_request': {
+      const handlerJob: ScheduledJob = {
+        id: job.id,
+        tenant_id: job.tenant_id,
+        job_type: job.job_type,
+        payload: job.payload,
+        status: job.status,
+        due_at: job.due_at,
+      };
+      await sendSmsNotification(handlerJob);
       return;
+    }
     default:
       throw new Error(`Unknown job_type: ${job.job_type}`);
   }
