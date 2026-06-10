@@ -9,6 +9,7 @@ export interface VoiceToolContext {
   tenantId: string;
   callId: string;
   traceId: string;
+  fromNumber: string;
 }
 
 /**
@@ -39,7 +40,7 @@ export function withVoiceTool<T>(
   toolName: string,
   schema: ZodType<T>,
   handler: (args: T, ctx: VoiceToolContext) => Promise<ToolResponse>,
-  options: { idempotent?: boolean } = {},
+  options: { idempotent?: boolean; idempotencyKeySuffix?: (args: T) => string } = {},
 ): (req: NextRequest) => Promise<NextResponse> {
   return async (req: NextRequest): Promise<NextResponse> => {
     const rawBody = await req.text();
@@ -77,6 +78,7 @@ export function withVoiceTool<T>(
     const callObj = payload['call'] as Record<string, unknown> | undefined;
     const retellCallId = (callObj?.['call_id'] ?? payload['call_id']) as string | undefined;
     const agentId = callObj?.['agent_id'] as string | undefined;
+    const fromNumber = (callObj?.['from_number'] ?? '') as string;
 
     // Try metadata first (API-created calls with explicit tenant_id)
     const metadata = callObj?.['metadata'] as Record<string, unknown> | undefined;
@@ -125,13 +127,14 @@ export function withVoiceTool<T>(
       );
     }
 
-    const ctx: VoiceToolContext = { tenantId, callId: retellCallId ?? '', traceId };
+    const ctx: VoiceToolContext = { tenantId, callId: retellCallId ?? '', traceId, fromNumber };
 
     // ── 5. Execute (with optional idempotency) ─────────────────────────────────
     let response: ToolResponse;
     try {
       if (options.idempotent && retellCallId) {
-        const idempotencyKey = `${retellCallId}:${toolName}`;
+        const suffix = options.idempotencyKeySuffix ? `:${options.idempotencyKeySuffix(parsed.data)}` : '';
+        const idempotencyKey = `${retellCallId}:${toolName}${suffix}`;
         const { result, cached } = await withIdempotency(db, idempotencyKey, tenantId, () =>
           handler(parsed.data, ctx),
         );

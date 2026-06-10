@@ -5,7 +5,8 @@ function secret(): string {
 }
 
 export function signSlotId(tenantId: string, start: string, end: string): string {
-  const payload = Buffer.from(JSON.stringify({ t: tenantId, s: start, e: end })).toString(
+  const nonce = crypto.randomBytes(8).toString('hex');
+  const payload = Buffer.from(JSON.stringify({ t: tenantId, s: start, e: end, n: nonce })).toString(
     'base64url',
   );
   const sig = crypto.createHmac('sha256', secret()).update(payload).digest('hex');

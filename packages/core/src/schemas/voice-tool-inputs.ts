@@ -11,7 +11,7 @@ const DateRangeSchema = z.object({
 // ── Tool 1: lookup_customer ────────────────────────────────────────────────────
 // phone is received as raw user input; normalizePhone() is called server-side.
 export const LookupCustomerInput = z.object({
-  phone: z.string().min(1).max(30),
+  phone: z.string().max(30).optional(),
 });
 export type LookupCustomerInput = z.infer<typeof LookupCustomerInput>;
 
@@ -33,7 +33,7 @@ export type GetAvailabilityInput = z.infer<typeof GetAvailabilityInput>;
 // ── Tool 4: create_or_update_lead ─────────────────────────────────────────────
 // No idempotency_key — key is server-derived from Retell call_id (spec §7.2).
 export const CreateOrUpdateLeadInput = z.object({
-  phone: z.string().min(1).max(30),
+  phone: z.string().max(30).optional(),
   full_name: z.string().min(1).max(200).optional(),
   address: z.string().min(1).max(500).optional(),
   problem: z.string().min(1).max(2000),

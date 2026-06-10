@@ -194,5 +194,5 @@ export const POST = withVoiceTool(
       'confirm',
     );
   },
-  { idempotent: true },
+  { idempotent: true, idempotencyKeySuffix: (args) => args.slot_id },
 );
