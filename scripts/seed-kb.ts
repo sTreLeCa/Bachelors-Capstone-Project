@@ -1,17 +1,12 @@
-/**
- * scripts/seed-kb.ts
- *
- * Directly embeds and inserts HVAC FAQ chunks into kb_documents + kb_chunks
- * for the demo tenant. Bypasses the cron-based ingest pipeline.
- *
- * Run: npm run seed:kb
- */
 import { config } from 'dotenv';
-config({ path: '.env.local' });
+// Load env vars from the Next.js app directory
+config({ path: 'apps/admin-dashboard/.env.local' });
 
 import { createClient } from '@supabase/supabase-js';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const TENANT_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
+// Using the universally available model
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 
 const url = process.env['SUPABASE_URL'] ?? '';
@@ -26,27 +21,14 @@ if (!url || !serviceKey || !geminiKey) {
 const db = createClient(url, serviceKey, { auth: { persistSession: false } });
 
 async function embedText(text: string): Promise<number[]> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${EMBEDDING_MODEL}:embedContent?key=${geminiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: { parts: [{ text }] } }),
-    },
-  );
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Gemini embed failed ${res.status}: ${body}`);
-  }
-  const json = (await res.json()) as { embedding: { values: number[] } };
-  return json.embedding.values;
+  const genAI = new GoogleGenerativeAI(geminiKey);
+  const model = genAI.getGenerativeModel({ model: EMBEDDING_MODEL });
+  const result = await model.embedContent(text);
+  // აი აქ ვამატებთ .slice(0, 768)-ს
+  return result.embedding.values.slice(0, 768); 
 }
 
 // ── HVAC FAQ content ──────────────────────────────────────────────────────────
-// Each entry becomes one kb_chunk. Content is written to answer the 15
-// in-domain eval questions. Out-of-scope queries (capital of France, etc.)
-// will not match these chunks above the 0.8 similarity threshold.
-
 const chunks: { text: string; tags: string[] }[] = [
   {
     text: 'Comfort Pro HVAC business hours: Monday through Friday 8:00 AM to 6:00 PM, Saturday 9:00 AM to 2:00 PM. We are closed on Sundays. For emergencies outside business hours, we offer emergency callout service — call our main line and select the emergency option.',
@@ -117,7 +99,6 @@ async function sleep(ms: number): Promise<void> {
 async function main(): Promise<void> {
   console.log(`Seeding KB for tenant ${TENANT_ID} …\n`);
 
-  // 1. Delete any existing demo KB document to allow re-runs
   await db.from('kb_chunks').delete().eq('tenant_id', TENANT_ID);
   await db
     .from('kb_documents')
@@ -125,7 +106,6 @@ async function main(): Promise<void> {
     .eq('tenant_id', TENANT_ID)
     .eq('title', 'Comfort Pro HVAC FAQ');
 
-  // 2. Insert the parent document record
   const { data: docRaw, error: docErr } = await db
     .from('kb_documents')
     .insert({
@@ -144,7 +124,6 @@ async function main(): Promise<void> {
   const documentId = (docRaw as { id: string }).id;
   console.log(`  Document created: ${documentId}`);
 
-  // 3. Embed and insert each chunk
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i]!;
     process.stdout.write(`  [${String(i + 1).padStart(2, '0')}/${chunks.length}] Embedding … `);
@@ -174,7 +153,7 @@ async function main(): Promise<void> {
     }
 
     console.log('done');
-    if (i < chunks.length - 1) await sleep(250); // respect Gemini rate limit
+    if (i < chunks.length - 1) await sleep(250);
   }
 
   console.log(`\nSeeded ${chunks.length} chunks. Run npm run eval:rag to evaluate.\n`);
