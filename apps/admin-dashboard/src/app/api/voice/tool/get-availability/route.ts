@@ -118,7 +118,9 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     const closeMs = localTimeToUtcMs(date, hours.close_time, offsetMin);
     const dayBusy = busyIntervals.filter(([s, e]) => s < closeMs && e > openMs);
     const free = subtractBusy(openMs, closeMs, dayBusy);
-    allSlots.push(...sliceSlots(free, durationMs).filter(s => new Date(s.start).getTime() > nowMs));
+    allSlots.push(
+      ...sliceSlots(free, durationMs).filter((s) => new Date(s.start).getTime() > nowMs),
+    );
   }
 
   // 6. Emergency reserved slots (only queried when urgency = emergency)

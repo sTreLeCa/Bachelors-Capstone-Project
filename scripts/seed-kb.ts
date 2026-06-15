@@ -25,7 +25,7 @@ async function embedText(text: string): Promise<number[]> {
   const model = genAI.getGenerativeModel({ model: EMBEDDING_MODEL });
   const result = await model.embedContent(text);
   // აი აქ ვამატებთ .slice(0, 768)-ს
-  return result.embedding.values.slice(0, 768); 
+  return result.embedding.values.slice(0, 768);
 }
 
 // ── HVAC FAQ content ──────────────────────────────────────────────────────────

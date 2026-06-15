@@ -12,10 +12,7 @@ export const POST = withVoiceTool(
       const raw = args.phone ?? ctx.fromNumber;
       normalizedPhone = normalizePhone(raw);
     } catch {
-      return buildFail(
-        'Unable to identify caller phone number.',
-        'continue_intake',
-      );
+      return buildFail('Unable to identify caller phone number.', 'continue_intake');
     }
 
     const db = createServiceClient();

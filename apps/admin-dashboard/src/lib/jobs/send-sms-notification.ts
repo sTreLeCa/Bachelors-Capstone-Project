@@ -21,13 +21,19 @@ function substituteVariables(body: string, vars: Record<string, string>): string
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC',
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-US', {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
   });
 }
 
@@ -37,9 +43,9 @@ export async function sendSmsNotification(job: ScheduledJob): Promise<void> {
   if (!appointmentId) throw new Error(`Missing appointment_id in payload for job ${job.id}`);
 
   const templateSlugMap: Record<string, string> = {
-    send_confirmation:   'confirmation_sms',
-    send_reminder_24h:  'reminder_24h_sms',
-    send_reminder_2h:   'reminder_2h_sms',
+    send_confirmation: 'confirmation_sms',
+    send_reminder_24h: 'reminder_24h_sms',
+    send_reminder_2h: 'reminder_2h_sms',
     send_review_request: 'review_request_sms',
   };
 
@@ -77,23 +83,23 @@ export async function sendSmsNotification(job: ScheduledJob): Promise<void> {
   const firstName = fullName.split(' ')[0] ?? fullName ?? 'there';
 
   const body = substituteVariables(template.body, {
-    first_name:    firstName,
-    service_name:  appt.services?.name ?? 'HVAC service',
-    date:          formatDate(appt.start_time),
-    time:          formatTime(appt.start_time),
+    first_name: firstName,
+    service_name: appt.services?.name ?? 'HVAC service',
+    date: formatDate(appt.start_time),
+    time: formatTime(appt.start_time),
     business_phone: process.env['TWILIO_FROM_NUMBER'] ?? '',
-    review_link:   '',
+    review_link: '',
   });
 
   const { data: msgData } = await db
     .from('messages')
     .insert({
-      tenant_id:  job.tenant_id,
+      tenant_id: job.tenant_id,
       contact_id: appt.contact_id,
       template_id: template.id,
-      channel:    'sms',
+      channel: 'sms',
       body,
-      status:     'pending',
+      status: 'pending',
     })
     .select('id')
     .single();

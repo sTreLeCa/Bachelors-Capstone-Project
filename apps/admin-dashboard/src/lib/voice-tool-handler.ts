@@ -133,7 +133,9 @@ export function withVoiceTool<T>(
     let response: ToolResponse;
     try {
       if (options.idempotent && retellCallId) {
-        const suffix = options.idempotencyKeySuffix ? `:${options.idempotencyKeySuffix(parsed.data)}` : '';
+        const suffix = options.idempotencyKeySuffix
+          ? `:${options.idempotencyKeySuffix(parsed.data)}`
+          : '';
         const idempotencyKey = `${retellCallId}:${toolName}${suffix}`;
         const { result, cached } = await withIdempotency(db, idempotencyKey, tenantId, () =>
           handler(parsed.data, ctx),

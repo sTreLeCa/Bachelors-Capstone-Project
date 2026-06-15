@@ -89,12 +89,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 });
   }
   const genai = new GoogleGenerativeAI(apiKey);
-  const model = genai.getGenerativeModel({ model: 'gemini-embedding-001' });
+  const model = genai.getGenerativeModel({ model: EMBEDDING_MODEL });
   let embedding: number[];
   try {
-    const result = await model.embedContent(parsed.data.query);
+    const result = await model.embedContent(query);
     // პირდაპირ embedding ცვლადში ვინახავთ მოჭრილ (768) ვერსიას!
-    embedding = result.embedding.values.slice(0, 768); 
+    embedding = result.embedding.values.slice(0, 768);
   } catch (err) {
     console.error('[kb/query] Failed to embed query', err);
     return NextResponse.json(lowConfidence(), { status: 200 });
