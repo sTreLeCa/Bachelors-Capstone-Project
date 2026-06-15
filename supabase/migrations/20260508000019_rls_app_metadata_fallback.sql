@@ -199,7 +199,12 @@ CREATE POLICY tenant_isolation ON kb_chunks
 -- Audit table (SELECT + INSERT only; no UPDATE/DELETE by design)
 -- ─────────────────────────────────────────────────────────────────────────────
 
+-- Migration 009 created these as `tenant_select` / `tenant_insert` using a direct
+-- auth.jwt() lookup. Drop both (and any prior tenant_isolation) before recreating
+-- with the current_tenant_id() helper, so a fresh `supabase db reset` is idempotent.
 DROP POLICY IF EXISTS tenant_isolation ON audit_events;
+DROP POLICY IF EXISTS tenant_select ON audit_events;
+DROP POLICY IF EXISTS tenant_insert ON audit_events;
 CREATE POLICY tenant_isolation ON audit_events
   FOR SELECT TO authenticated
   USING (tenant_id = public.current_tenant_id());

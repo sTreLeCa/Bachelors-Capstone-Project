@@ -4,7 +4,10 @@
 -- The replacement model gemini-embedding-001 outputs 3072-dimensional vectors.
 -- This migration updates the column, index, and RPC function to match.
 
--- Drop the old IVFFlat index (must be dropped before altering column type)
+-- Drop the IVFFlat index before altering the column type (ivfflat caps at 2000
+-- dimensions). Migration 008 created it auto-named (kb_chunks_embedding_idx);
+-- migration 010 renamed it to idx_kb_chunks_vector. Drop both names to be safe.
+DROP INDEX IF EXISTS idx_kb_chunks_vector;
 DROP INDEX IF EXISTS kb_chunks_embedding_idx;
 
 -- Change column type
