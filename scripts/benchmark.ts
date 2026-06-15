@@ -280,8 +280,9 @@ async function runBookAppointment(
   console.log('\n§2 book_appointment latency (100 unique slots)');
 
   const latencies: number[] = [];
-  // Slots start 60 days out, spaced 2 h apart — no EXCLUDE constraint collisions
-  const baseMs = runMs + 60 * 24 * 3_600_000;
+  // Slots start far in the future (randomised), spaced 2 h apart, so they don't
+  // collide with existing appointments under the exclusion constraint.
+  const baseMs = runMs + (7300 + Math.floor(Math.random() * 3650)) * 24 * 3_600_000;
 
   for (let i = 0; i < BOOK_RUNS; i++) {
     const slotStart = new Date(baseMs + i * 2 * 3_600_000).toISOString();
@@ -395,9 +396,11 @@ async function main(): Promise<void> {
   // Unique phone derived from timestamp — avoids collisions across concurrent runs
   const contactPhone = `+1${(runMs % 10_000_000_000).toString().padStart(10, '0')}`;
 
-  // Fixture appointment 90 days out — used by the cancel-appointment section
-  const fixtureApptStart = new Date(runMs + 90 * 24 * 3_600_000).toISOString();
-  const fixtureApptEnd = new Date(runMs + 90 * 24 * 3_600_000 + 90 * 60_000).toISOString();
+  // Fixture appointment far in the future (randomised) so it never collides with
+  // existing rows under the exclusion constraint in a populated database.
+  const fixtureOffsetMs = (3650 + Math.floor(Math.random() * 3650)) * 24 * 3_600_000;
+  const fixtureApptStart = new Date(runMs + fixtureOffsetMs).toISOString();
+  const fixtureApptEnd = new Date(runMs + fixtureOffsetMs + 90 * 60_000).toISOString();
 
   let fixtureContactId = '';
   let fixtureLeadId = '';
