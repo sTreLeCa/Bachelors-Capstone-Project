@@ -62,8 +62,19 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
   const durationMs = service.duration_minutes * 60_000;
   const bufferMs = service.buffer_minutes * 60_000;
   const offsetMin = parseOffsetMinutes(args.date_range.start);
-  const startMs = new Date(args.date_range.start).getTime();
-  const endMs = new Date(args.date_range.end).getTime();
+  // The agent's "today" comes from a dynamic variable that can be stale, which
+  // would push the whole search window into the past and return zero slots.
+  // Treat the server clock as authoritative: if the window starts in the past,
+  // shift it forward to now and preserve its length (at least 7 days).
+  const requestedStartMs = new Date(args.date_range.start).getTime();
+  const requestedEndMs = new Date(args.date_range.end).getTime();
+  const nowMsForRange = Date.now();
+  const isPastWindow = requestedStartMs < nowMsForRange;
+  const windowMs = Math.max(requestedEndMs - requestedStartMs, 7 * 24 * 60 * 60_000);
+  const startMs = isPastWindow ? nowMsForRange : requestedStartMs;
+  const endMs = isPastWindow ? startMs + windowMs : requestedEndMs;
+  const startIso = new Date(startMs).toISOString();
+  const endIso = new Date(endMs).toISOString();
   const localDates = localDatesInRange(startMs, endMs, offsetMin);
 
   // 2. Business hours for tenant (all days; filter by DOW below)
@@ -93,8 +104,8 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     .from('appointments')
     .select('start_time, end_time')
     .eq('tenant_id', ctx.tenantId)
-    .lt('start_time', args.date_range.end)
-    .gt('end_time', args.date_range.start);
+    .lt('start_time', endIso)
+    .gt('end_time', startIso);
 
   // Expand each appointment by buffer on both sides
   const busyIntervals: [number, number][] = ((apptData as ApptRow[] | null) ?? []).map((a) => [

@@ -300,4 +300,32 @@ describe('POST /api/voice/tool/get-availability', () => {
     expect(slots.length).toBeGreaterThan(0);
     expect(slots.some((s) => s.start === eSlot.start)).toBe(true);
   });
+
+  // 7. A stale (past-dated) window is shifted forward to "now" by the server clock
+  it('shifts a past-dated window forward so it still returns future slots', async () => {
+    vi.setSystemTime(new Date('2025-03-10T00:00:00Z')); // Monday 00:00 UTC
+    vi.mocked(createServiceClient).mockReturnValue(
+      makeDb({
+        service: SVC_60_0,
+        businessHours: [HOURS_MON],
+        holidays: [],
+        appointments: [],
+      }) as never,
+    );
+
+    // Caller window is entirely in the past (the agent had a stale "today").
+    const res = (await POST(
+      makeReq(
+        makePayload({
+          date_range: { start: '2025-03-01T00:00:00+00:00', end: '2025-03-08T00:00:00+00:00' },
+          job_type: 'HVAC Tune-Up',
+          urgency: 'routine',
+        }),
+      ),
+    )) as unknown as FakeResponse;
+
+    const slots = (res._body.data as { slots: SlotShape[] }).slots;
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots[0].start).toBe('2025-03-10T08:00:00.000Z');
+  });
 });
