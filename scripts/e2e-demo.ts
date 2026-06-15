@@ -21,6 +21,9 @@ import fs from 'fs';
 const API_BASE = process.env['API_URL'] ?? 'http://localhost:3000';
 const TENANT_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
 const CALL_ID = `demo-call-${crypto.randomUUID()}`;
+// Caller ID for the simulated call. lookup_customer identifies the caller from
+// call.from_number, so this must be set on the webhook payload.
+const CALLER_NUMBER = '+15125559999';
 const WEBHOOK_SECRET = process.env['RETELL_WEBHOOK_SECRET'] ?? '';
 
 if (!fs.existsSync('.env.local')) {
@@ -88,6 +91,7 @@ function buildWebhookBody(input: Record<string, unknown>): string {
   return JSON.stringify({
     call: {
       call_id,
+      from_number: CALLER_NUMBER,
       metadata: { tenant_id },
     },
     tenant_id,

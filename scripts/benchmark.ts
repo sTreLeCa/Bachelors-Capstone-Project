@@ -104,8 +104,11 @@ function sleep(ms: number): Promise<void> {
 }
 
 function voiceBody(callId: string, toolArgs: Record<string, unknown>): string {
+  // lookup_customer reads the caller from call.from_number; derive it from the
+  // tool's phone arg when present so that endpoint exercises the real DB path.
+  const fromNumber = typeof toolArgs.phone === 'string' ? toolArgs.phone : '+15125550000';
   return JSON.stringify({
-    call: { call_id: callId, metadata: { tenant_id: TENANT_ID } },
+    call: { call_id: callId, from_number: fromNumber, metadata: { tenant_id: TENANT_ID } },
     args: toolArgs,
   });
 }
