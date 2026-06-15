@@ -42,10 +42,10 @@ const CALL_ID = 'call_abc123';
 
 type FakeResponse = { _body: Record<string, unknown>; _status: number };
 
-function makePayload(args: Record<string, unknown> = { phone: '5551234567' }) {
+function makePayload(fromNumber = '5551234567') {
   return JSON.stringify({
-    call: { call_id: CALL_ID, metadata: { tenant_id: TENANT_ID } },
-    args,
+    call: { call_id: CALL_ID, from_number: fromNumber, metadata: { tenant_id: TENANT_ID } },
+    args: { phone: fromNumber },
   });
 }
 
@@ -121,9 +121,7 @@ describe('POST /api/voice/tool/lookup-customer', () => {
   it('returns 200 + fail when the phone cannot be normalized to E.164', async () => {
     vi.mocked(createServiceClient).mockReturnValue(makeDb(null) as never);
 
-    const res = (await POST(
-      makeReq(makePayload({ phone: 'not-a-phone' })),
-    )) as unknown as FakeResponse;
+    const res = (await POST(makeReq(makePayload('not-a-phone')))) as unknown as FakeResponse;
 
     expect(res._status).toBe(200);
     expect(res._body.status).toBe('fail');

@@ -93,8 +93,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   let embedding: number[];
   try {
     const result = await model.embedContent(query);
-    // პირდაპირ embedding ცვლადში ვინახავთ მოჭრილ (768) ვერსიას!
-    embedding = result.embedding.values.slice(0, 768);
+    embedding = result.embedding.values;
   } catch (err) {
     console.error('[kb/query] Failed to embed query', err);
     return NextResponse.json(lowConfidence(), { status: 200 });

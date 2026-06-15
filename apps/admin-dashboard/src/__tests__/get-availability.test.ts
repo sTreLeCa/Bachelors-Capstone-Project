@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ── Module mocks ──────────────────────────────────────────────────────────────
 
@@ -167,6 +167,14 @@ describe('POST /api/voice/tool/get-availability', () => {
     vi.clearAllMocks();
     vi.mocked(verifyRetellSignature).mockReturnValue(true);
     vi.mocked(writeAudit).mockResolvedValue(undefined);
+    // Pin "now" before the fixed test dates so the route's future-slot filter
+    // (start > Date.now()) keeps the 2025-03-10 slots.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2025-03-01T00:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   // 1. Unknown job_type (service not found) → 200 + fail

@@ -4,7 +4,7 @@ import { type ScheduledJob } from './sync-calendar-event';
 
 const CHUNK_SIZE = 500;
 const CHUNK_OVERLAP = 50;
-const EMBEDDING_MODEL = 'text-embedding-004';
+const EMBEDDING_MODEL = 'gemini-embedding-001';
 const STORAGE_BUCKET = 'kb_documents';
 const VALID_TAGS = new Set(['APPROVED_PRICING', 'POLICY', 'DO_NOT_SAY', 'INQUIRY_ONLY']);
 
@@ -144,7 +144,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
       throw new Error('Document produced no chunks');
     }
 
-    // 5. Embed every chunk with Gemini's text-embedding-004 model.
+    // 5. Embed every chunk with Gemini's gemini-embedding-001 model.
     const apiKey = process.env['GEMINI_API_KEY'];
     if (!apiKey) {
       throw new Error('GEMINI_API_KEY is not configured');
@@ -163,7 +163,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
         chunk_text: chunk,
         chunk_index: i,
         metadata: { tags: docTags },
-        // pgvector literal format required by PostgREST for vector(768) column
+        // pgvector literal format required by PostgREST for vector(3072) column
         embedding: `[${result.embedding.values.join(',')}]`,
       });
     }
@@ -171,7 +171,7 @@ export async function ingestDocument(job: ScheduledJob): Promise<void> {
     // 6. Batch insert chunks into kb_chunks.
     const { error: insertError } = await supabase
       .from('kb_chunks')
-      // @ts-expect-error - kb_chunks.embedding is `vector(768)` and is not in the generated schema types
+      // @ts-expect-error - kb_chunks.embedding is `vector(3072)` and is not in the generated schema types
       .insert(rows);
 
     if (insertError) {
