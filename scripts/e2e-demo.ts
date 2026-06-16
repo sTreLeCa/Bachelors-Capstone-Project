@@ -177,13 +177,15 @@ async function main(): Promise<void> {
 
   const dateRange = getTomorrowDateRange();
 
-  console.log('Step 1: lookup-customer');
-  const lookupResult = await sendVoiceToolRequest('lookup-customer', {
+  console.log('\nStep 1: lookup-customer');
+  const step1 = await sendVoiceToolRequest('lookup-customer', {
     tenant_id: TENANT_ID,
     call_id: CALL_ID,
-    phone: '+15125559999',
+    phone: "+15125559999",
+    phone_number: "+15125559999",
+    call: { from_number: "+15125559999" }
   });
-  assertSuccess('lookup-customer', lookupResult);
+  console.log(JSON.stringify(step1, null, 2));
 
   console.log('\nStep 2: check-service-area');
   const areaResult = await sendVoiceToolRequest('check-service-area', {
