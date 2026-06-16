@@ -181,9 +181,9 @@ async function main(): Promise<void> {
   const step1 = await sendVoiceToolRequest('lookup-customer', {
     tenant_id: TENANT_ID,
     call_id: CALL_ID,
-    phone: "+15125559999",
-    phone_number: "+15125559999",
-    call: { from_number: "+15125559999" }
+    phone: '+15125559999',
+    phone_number: '+15125559999',
+    call: { from_number: '+15125559999' },
   });
   console.log(JSON.stringify(step1, null, 2));
 
