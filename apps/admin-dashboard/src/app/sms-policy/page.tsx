@@ -28,10 +28,18 @@ export default function SmsPolicy() {
 
         <h2 className="text-xl font-semibold text-gray-900">How consent is obtained</h2>
         <p>
-          Consent to receive SMS is collected verbally during the inbound phone call. Before any
-          message is sent, the caller is asked for the phone number at which they would like to
-          receive their appointment confirmation, and they confirm that number with the agent. Only
-          callers who provide and confirm a number receive messages.
+          Consent to receive SMS is collected verbally during the inbound phone call, before any
+          message is sent. The agent asks the caller for permission using the following script:
+        </p>
+        <blockquote className="border-l-4 border-blue-200 bg-blue-50 px-4 py-3 italic text-gray-800">
+          &ldquo;Before we finish, is it okay if we send you a text message confirming your
+          appointment details and reminders to this number? Message and data rates may apply. You
+          can reply STOP at any time to opt out, or HELP for help. Do I have your permission to text
+          you?&rdquo;
+        </blockquote>
+        <p>
+          A message is sent only if the caller verbally agrees and provides a number. Consent is not
+          a condition of receiving service.
         </p>
 
         <h2 className="text-xl font-semibold text-gray-900">Frequency, rates, and opt-out</h2>
