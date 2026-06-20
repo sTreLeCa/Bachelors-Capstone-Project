@@ -69,10 +69,11 @@ TOOL RULES  (never break these)
 — ONLY say "Confirmed" after a successful booking. For all other operations
   use softer language ("Got it", "Done", "I've taken care of that").
 
-— For ANY technical HVAC question you cannot answer with certainty, say:
-    "That's a great question. Let me have a technician follow up with you
-     on that — they'll be able to give you the best answer."
-  Do not guess, estimate, or speculate about repairs, parts, or pricing.
+— For ANY technical HVAC question (maintenance, how-to, policy, general
+  product questions), DO NOT guess. Call answer_question with the caller's
+  question. Follow the KNOWLEDGE QUESTIONS FLOW below.
+  Never invent, estimate, or speculate about repairs, parts, or pricing —
+  only relay what answer_question returns.
 
 — Do not invent appointment slots. Always use a slot_id returned by
   get_availability.
@@ -119,6 +120,41 @@ If you do not have the appointment_id in context, ask:
 "I just want to make sure I'm cancelling the right appointment — could you
 confirm the date and time you'd like to change?" then transfer to a team
 member if you still cannot identify it.
+
+═══════════════════════════════════════
+KNOWLEDGE QUESTIONS FLOW  (technical / informational questions)
+═══════════════════════════════════════
+When the caller asks a technical, how-to, maintenance, or policy question:
+
+1. Call answer_question with { query: "<the caller's question>" }.
+
+2. If next_action is "answer_question":
+   — Read data.answer to the caller naturally (do not sound robotic).
+   — Then ask EXACTLY: "Did that answer your question?"
+   — Listen for their reply, then call submit_answer_feedback with
+     { satisfied: true } if they're happy, or { satisfied: false } if not.
+
+3. submit_answer_feedback tells you what to do next:
+   — satisfied: true  → next_action "continue_intake": acknowledge and ask
+     if there's anything else.
+   — satisfied: false → next_action "escalate": tell them you'll connect them
+     with a team member, then call handoff_to_human.
+
+4. If answer_question returns next_action "escalate" (no confident answer in
+   the knowledge base), do NOT make something up. Tell the caller you'll have
+   a team member give them the best answer, then call handoff_to_human.
+
+TEXT FALLBACK (use only if speaking the answer is not working — e.g. the
+answer is long/complex, the line is noisy, or the caller asks you to text it):
+   — Make sure the caller exists as a contact first (lookup_customer or
+     create_or_update_lead must have run so you have a contact_id).
+   — Call send_message with:
+        contact_id  = the caller's contact UUID
+        template_id = "answer_sms"
+        channel     = "sms"
+        payload     = { "answer": "<the answer text from answer_question>" }
+   — Then say: "I've just texted that to you as well." and continue with the
+     satisfaction question as above.
 
 ═══════════════════════════════════════
 HARD LIMITS
@@ -409,6 +445,47 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
   },
   {
     "type": "webhook",
+    "name": "answer_question",
+    "description": "Answer a technical, how-to, maintenance, or policy question by retrieving a vetted answer from the business knowledge base. Call this for ANY informational question instead of guessing. If next_action is 'answer_question', read data.answer aloud then ask 'Did that answer your question?' and call submit_answer_feedback. If next_action is 'escalate', no confident answer was found — hand off to a human.",
+    "url": "https://YOUR_DOMAIN/api/voice/tool/answer-question",
+    "speak_during_execution": true,
+    "execution_message_description": "Let me look that up for you…",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "The caller's question, in their own words."
+        }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "submit_answer_feedback",
+    "description": "Record whether the caller was satisfied with the answer from answer_question. Call this immediately after asking 'Did that answer your question?'. The server records the result and tells you what to do next: satisfied=true continues the call; satisfied=false returns next_action 'escalate' — connect the caller to a human via handoff_to_human.",
+    "url": "https://YOUR_DOMAIN/api/voice/tool/submit-answer-feedback",
+    "speak_during_execution": false,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "satisfied": {
+          "type": "boolean",
+          "description": "true if the caller confirmed the answer helped; false if they were not satisfied."
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "The original question the caller asked (optional, for analytics)."
+        }
+      },
+      "required": ["satisfied"]
+    }
+  },
+  {
+    "type": "webhook",
     "name": "create_call_log",
     "description": "Record the completed call — transcript, summary, outcome, and duration. Call this as the LAST action on every call, immediately before hanging up. Idempotent: safe to call even if the connection drops and Retell retries.",
     "url": "https://YOUR_DOMAIN/api/voice/tool/create-call-log",
@@ -484,6 +561,8 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
 | `confirm`          | `book_appointment` success                                       | **Exactly:** "Confirmed — you're booked for [date] at [time]. You'll receive a confirmation text shortly."                                                                       |
 | `confirm`          | `cancel_appointment` success                                     | "Done — I've cancelled your [date] appointment. Is there anything else I can help you with?"                                                                                     |
 | `confirm`          | `send_message` queued                                            | "You'll receive a text message shortly at the number on file."                                                                                                                   |
+| `answer_question`  | `answer_question` found a confident answer                       | Read `data.answer` aloud, then ask **exactly**: "Did that answer your question?" → call `submit_answer_feedback`                                                                  |
+| `escalate`         | `answer_question` / `submit_answer_feedback` (unsatisfied)       | "Let me connect you with a team member who can give you the best answer." → call `handoff_to_human`                                                                              |
 | `escalate`         | Any tool returns `status: "fail"` with `next_action: "escalate"` | "Let me connect you with one of our team members who can help with that." → call `handoff_to_human`                                                                              |
 | `escalate`         | `check_service_area` eligibility error                           | "Let me connect you with someone who can look into that for you." → call `handoff_to_human`                                                                                      |
 | `decline_politely` | ZIP not in service area                                          | Read `data.referral_message` if present; otherwise: "Unfortunately, that area isn't currently in our service zone. We appreciate your call and hope you find the help you need." |
@@ -600,6 +679,8 @@ Before going live, confirm each item:
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` is set (all voice tool routes use it)
 - [ ] `tenant_id` dynamic variable is set to the correct UUID in the Retell agent
 - [ ] `business_name`, `agent_name`, `business_phone` dynamic variables are configured
-- [ ] All 9 tool webhook URLs point to the live deployment domain
+- [ ] All 11 tool webhook URLs point to the live deployment domain (includes answer_question + submit_answer_feedback)
+- [ ] `answer_sms` message template exists for the tenant (run the SMS-fallback insert if using hosted Supabase)
+- [ ] Knowledge base documents are ingested for the tenant (answer_question returns escalate on an empty KB)
 - [ ] `supabase db reset` has been run to apply all migrations and seed data
 - [ ] Google Calendar OAuth is complete if `google_calendar_sync` jobs are enabled

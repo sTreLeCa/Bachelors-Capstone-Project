@@ -99,3 +99,23 @@ export const CancelAppointmentInput = z.object({
   reason: z.string().min(1).max(500),
 });
 export type CancelAppointmentInput = z.infer<typeof CancelAppointmentInput>;
+
+// ── Tool 10: answer_question ───────────────────────────────────────────────────
+// Read-only RAG retrieval. The caller's technical question is embedded and matched
+// against the tenant's knowledge base server-side (smart-server / dumb-agent: the
+// agent only reads back human-authored, threshold-gated, DO_NOT_SAY-filtered text).
+export const AnswerQuestionInput = z.object({
+  query: z.string().min(1).max(2000),
+});
+export type AnswerQuestionInput = z.infer<typeof AnswerQuestionInput>;
+
+// ── Tool 11: submit_answer_feedback ────────────────────────────────────────────
+// The satisfaction gate that follows answer_question. The agent asks the caller
+// whether the answer helped; the server records the boolean (for the evaluation
+// chapter) and decides whether to escalate. No idempotency — each call records a
+// distinct feedback event.
+export const SubmitAnswerFeedbackInput = z.object({
+  satisfied: z.boolean(),
+  question: z.string().max(2000).optional(),
+});
+export type SubmitAnswerFeedbackInput = z.infer<typeof SubmitAnswerFeedbackInput>;

@@ -1,29 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { verifyRetellSignature } from '@repo/retell';
-import { createServiceClient } from '@repo/db';
+import { searchKnowledgeBase, type KbChunkMatch } from '@/lib/rag-search';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const EMBEDDING_MODEL = 'gemini-embedding-001';
-const MATCH_LIMIT = 5;
-const SIMILARITY_THRESHOLD = 0.7;
-const DO_NOT_SAY_TAG = 'DO_NOT_SAY';
 
 const InputSchema = z.object({
   tenant_id: z.string().uuid(),
   query: z.string().min(1).max(2000),
   call_id: z.string().optional(),
 });
-
-interface KbChunkMatch {
-  id: string;
-  chunk_text: string;
-  metadata: { tags?: string[]; chunk_index?: number };
-  similarity: number;
-}
 
 interface LowConfidenceResponse {
   status: 'success';
@@ -48,8 +35,7 @@ function lowConfidence(): LowConfidenceResponse {
 function highConfidence(matches: KbChunkMatch[]): HighConfidenceResponse {
   const top = matches[0];
   if (!top) {
-    // Defensive: callers only invoke this when matches.length > 0, but TS needs
-    // the non-empty assertion to be explicit.
+    // Defensive: searchKnowledgeBase only returns ok:true with >0 matches.
     throw new Error('highConfidence requires at least one match');
   }
   return {
@@ -83,46 +69,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
   const { tenant_id, query } = parsed.data;
 
-  // 3. Embed the query with the same model used at ingestion time.
-  const apiKey = process.env['GEMINI_API_KEY'];
-  if (!apiKey) {
-    return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 });
-  }
-  const genai = new GoogleGenerativeAI(apiKey);
-  const model = genai.getGenerativeModel({ model: EMBEDDING_MODEL });
-  let embedding: number[];
-  try {
-    const result = await model.embedContent(query);
-    embedding = result.embedding.values;
-  } catch (err) {
-    console.error('[kb/query] Failed to embed query', err);
+  // 3. Embed + search + confidence gate (shared with the live voice tool).
+  const result = await searchKnowledgeBase(tenant_id, query);
+  if (!result.ok) {
     return NextResponse.json(lowConfidence(), { status: 200 });
   }
 
-  // 4. ANN cosine-distance search via the Postgres RPC (pgvector index).
-  const db = createServiceClient();
-  // @ts-expect-error - RPC match_kb_chunks is pending in migration
-  const { data: matchesRaw, error: rpcError } = await db.rpc('match_kb_chunks', {
-    query_embedding: embedding,
-    match_tenant_id: tenant_id,
-    match_limit: MATCH_LIMIT,
-  });
-
-  if (rpcError) {
-    console.error('[kb/query] RPC error', rpcError);
-    return NextResponse.json(lowConfidence(), { status: 200 });
-  }
-
-  const matches = (matchesRaw as KbChunkMatch[] | null) ?? [];
-
-  // 5. Confidence gate: drop low-similarity hits and anything tagged DO_NOT_SAY.
-  const eligible = matches
-    .filter((m) => typeof m.similarity === 'number' && m.similarity >= SIMILARITY_THRESHOLD)
-    .filter((m) => !(m.metadata?.tags ?? []).includes(DO_NOT_SAY_TAG));
-
-  if (eligible.length === 0) {
-    return NextResponse.json(lowConfidence(), { status: 200 });
-  }
-
-  return NextResponse.json(highConfidence(eligible), { status: 200 });
+  return NextResponse.json(highConfidence(result.matches), { status: 200 });
 }

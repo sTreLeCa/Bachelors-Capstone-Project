@@ -8,6 +8,8 @@ export {
   HandoffToHumanInput,
   SendMessageInput,
   CancelAppointmentInput,
+  AnswerQuestionInput,
+  SubmitAnswerFeedbackInput,
 } from './voice-tool-inputs';
 
 export type {
@@ -20,4 +22,6 @@ export type {
   HandoffToHumanInput as HandoffToHumanInputType,
   SendMessageInput as SendMessageInputType,
   CancelAppointmentInput as CancelAppointmentInputType,
+  AnswerQuestionInput as AnswerQuestionInputType,
+  SubmitAnswerFeedbackInput as SubmitAnswerFeedbackInputType,
 } from './voice-tool-inputs';

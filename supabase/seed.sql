@@ -233,6 +233,12 @@ VALUES
     'aaaaaaaa-0000-0000-0000-000000000001',
     'sms_fallback', 'sms',
     'We missed your call at Comfort Pro HVAC! A team member will follow up shortly. For urgent HVAC emergencies call {{business_phone}}. Reply STOP to opt out.'
+  ),
+  (
+    'eeeeeeee-0000-0000-0000-000000000006',
+    'aaaaaaaa-0000-0000-0000-000000000001',
+    'answer_sms', 'sms',
+    'From Comfort Pro HVAC, here is the information you asked about: {{answer}} Reply STOP to opt out, HELP for help.'
   )
 ON CONFLICT (tenant_id, slug, channel) DO NOTHING;
 
@@ -318,7 +324,7 @@ COMMIT;
 -- ============================================================================
 -- Expected: tenants=1, tenant_users=3, tenant_settings=1, business_hours=7,
 --           holiday_closures=2, service_areas=5, services=5,
---           message_templates=5, workflows=2
+--           message_templates=6, workflows=2
 
 SELECT 'tenants'            AS seeded_table, COUNT(*) AS rows FROM tenants            WHERE id        = 'aaaaaaaa-0000-0000-0000-000000000001'
 UNION ALL
