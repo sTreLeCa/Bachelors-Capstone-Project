@@ -13,8 +13,10 @@ interface AuditParams {
 
 export async function writeAudit(params: AuditParams): Promise<void> {
   const db = getServiceClient();
+  // Never throws — audit must not break the primary flow — but DB errors are
+  // logged (supabase-js returns them in `{ error }` rather than throwing).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (db.from('audit_events') as any).insert({
+  const { error } = await (db.from('audit_events') as any).insert({
     tenant_id: params.tenant_id,
     actor: params.actor,
     action: params.action,
@@ -24,6 +26,7 @@ export async function writeAudit(params: AuditParams): Promise<void> {
     trace_id: params.trace_id ?? null,
     call_id: params.call_id ?? null,
   });
-  // Fire-and-forget: audit failures must never break the primary flow.
-  // Errors are swallowed here and visible via Supabase logs.
+  if (error) {
+    console.error('[writeAudit] insert failed', { action: params.action, message: error.message });
+  }
 }

@@ -15,16 +15,17 @@ export interface AuditParams {
 }
 
 /**
- * Writes an audit event. Fire-and-forget: errors are swallowed so that
- * audit failures never interrupt the primary request flow.
- * Errors remain visible in Supabase dashboard logs.
+ * Writes an audit event. Never throws — audit failures must not interrupt the
+ * primary request flow. But the failure IS logged: supabase-js returns DB errors
+ * in the `{ error }` result rather than throwing, so a silent `catch` would hide
+ * real problems (this is exactly how the call_id type mismatch went unnoticed).
  *
  * @param supabase - Supabase client (service role or RLS-scoped)
  * @param params   - Audit event fields
  */
 export async function writeAudit(supabase: SupabaseLike, params: AuditParams): Promise<void> {
   try {
-    await supabase.from('audit_events').insert({
+    const { error } = await supabase.from('audit_events').insert({
       tenant_id: params.tenant_id,
       actor: params.actor,
       action: params.action,
@@ -34,7 +35,14 @@ export async function writeAudit(supabase: SupabaseLike, params: AuditParams): P
       trace_id: params.trace_id ?? null,
       call_id: params.call_id ?? null,
     });
-  } catch {
-    // Intentional: audit failures must never break the primary flow.
+    if (error) {
+      // Visible in server logs, but does not break the primary flow.
+      console.error('[writeAudit] insert failed', {
+        action: params.action,
+        message: error.message,
+      });
+    }
+  } catch (err) {
+    console.error('[writeAudit] unexpected error', { action: params.action, err });
   }
 }
