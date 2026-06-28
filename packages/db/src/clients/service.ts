@@ -22,7 +22,19 @@ let _client: ReturnType<typeof createClient> | null = null;
 export function createServiceClient() {
   if (_client) {
     // #region agent log
-    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'service.ts:24',message:'createServiceClient reused singleton',data:{singletonReused:true},timestamp:Date.now(),hypothesisId:'D',runId:'pre-fix'})}).catch(()=>{});
+    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3f839c' },
+      body: JSON.stringify({
+        sessionId: '3f839c',
+        location: 'service.ts:24',
+        message: 'createServiceClient reused singleton',
+        data: { singletonReused: true },
+        timestamp: Date.now(),
+        hypothesisId: 'D',
+        runId: 'pre-fix',
+      }),
+    }).catch(() => {});
     // #endregion
     return _client;
   }
@@ -30,7 +42,19 @@ export function createServiceClient() {
   const supabaseHost = new URL(supabaseUrl).host;
   // #region agent log
   console.log('[dbg][createServiceClient] creating singleton supabaseHost=', supabaseHost);
-  fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'service.ts:32',message:'createServiceClient new singleton',data:{supabaseHost,singletonReused:false},timestamp:Date.now(),hypothesisId:'A-D',runId:'pre-fix'})}).catch(()=>{});
+  fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3f839c' },
+    body: JSON.stringify({
+      sessionId: '3f839c',
+      location: 'service.ts:32',
+      message: 'createServiceClient new singleton',
+      data: { supabaseHost, singletonReused: false },
+      timestamp: Date.now(),
+      hypothesisId: 'A-D',
+      runId: 'pre-fix',
+    }),
+  }).catch(() => {});
   // #endregion
   _client = createClient(supabaseUrl, process.env['SUPABASE_SERVICE_ROLE_KEY']!, {
     auth: { persistSession: false },

@@ -67,7 +67,26 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
       'job=',
       job.id,
     );
-    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'sync-calendar-event.ts:58',message:'syncCalendarEvent token read',data:{supabaseHost,tokenTail,tenantId:job.tenant_id,appointmentId,jobId:job.id,settingsError:settingsError?.message??null},timestamp:Date.now(),hypothesisId:'A-B-E',runId:'pre-fix'})}).catch(()=>{});
+    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3f839c' },
+      body: JSON.stringify({
+        sessionId: '3f839c',
+        location: 'sync-calendar-event.ts:58',
+        message: 'syncCalendarEvent token read',
+        data: {
+          supabaseHost,
+          tokenTail,
+          tenantId: job.tenant_id,
+          appointmentId,
+          jobId: job.id,
+          settingsError: settingsError?.message ?? null,
+        },
+        timestamp: Date.now(),
+        hypothesisId: 'A-B-E',
+        runId: 'pre-fix',
+      }),
+    }).catch(() => {});
     // #endregion
 
     const adapter = new GoogleCalendarAdapter(refreshToken);
@@ -105,14 +124,21 @@ export async function syncCalendarEvent(job: ScheduledJob): Promise<void> {
           syncUpdateError,
         );
         await setSyncFailed(supabase, appointment.id, job.tenant_id);
+        throw new Error(
+          `Failed to update appointment ${appointment.id}: ${syncUpdateError.message}`,
+        );
       }
     }
   } catch (error) {
+    const detail =
+      (error as { response?: { data?: unknown } })?.response?.data ??
+      (error instanceof Error ? error.message : String(error));
     console.error(
       `[syncCalendarEvent] Failed to sync event for appointment ${appointmentId}`,
-      error,
+      detail,
     );
     await setSyncFailed(supabase, appointmentId, job.tenant_id);
+    throw error instanceof Error ? error : new Error(String(error));
   }
 }
 

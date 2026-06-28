@@ -87,12 +87,38 @@ export async function GET(request: Request) {
       'redirectUri=',
       process.env.GOOGLE_CALENDAR_REDIRECT_URI,
     );
-    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'calendar/callback/route.ts:78',message:'calendar callback persisting token',data:{supabaseHost:callbackSupabaseHost,tokenTail:callbackTokenTail,tenantId,redirectUri:process.env.GOOGLE_CALENDAR_REDIRECT_URI??null},timestamp:Date.now(),hypothesisId:'B',runId:'pre-fix'})}).catch(()=>{});
+    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3f839c' },
+      body: JSON.stringify({
+        sessionId: '3f839c',
+        location: 'calendar/callback/route.ts:78',
+        message: 'calendar callback persisting token',
+        data: {
+          supabaseHost: callbackSupabaseHost,
+          tokenTail: callbackTokenTail,
+          tenantId,
+          redirectUri: process.env.GOOGLE_CALENDAR_REDIRECT_URI ?? null,
+        },
+        timestamp: Date.now(),
+        hypothesisId: 'B',
+        runId: 'pre-fix',
+      }),
+    }).catch(() => {});
     // #endregion
-    await service
+    const { error: updateError } = await service
       .from('tenant_settings')
       .update({ calendar_config: { refresh_token: tokens.refresh_token } })
       .eq('tenant_id', tenantId);
+
+    if (updateError) {
+      console.error('[calendar/callback] Failed to persist refresh token', updateError);
+      const response = NextResponse.redirect(
+        new URL('/admin/settings?error=TokenSaveFailed', request.url),
+      );
+      clearOAuthStateCookie(response);
+      return response;
+    }
 
     const response = NextResponse.redirect(
       new URL('/admin/settings?calendar=connected', request.url),
