@@ -20,7 +20,7 @@ export const POST = withVoiceTool(
     // Upsert contact: look up by (tenant_id, phone_number), then patch null fields only
     const { data: existing } = await db
       .from('contacts')
-      .select('id, full_name, address')
+      .select('id, full_name, address, zip_code')
       .eq('tenant_id', ctx.tenantId)
       .eq('phone_number', normalizedPhone)
       .maybeSingle();
@@ -32,6 +32,7 @@ export const POST = withVoiceTool(
       const updates: Record<string, string> = {};
       if (!existing.full_name && args.full_name) updates.full_name = args.full_name;
       if (!existing.address && args.address) updates.address = args.address;
+      if (!existing.zip_code && args.zip) updates.zip_code = args.zip;
 
       if (Object.keys(updates).length > 0) {
         await db.from('contacts').update(updates).eq('id', existing.id);
@@ -45,6 +46,7 @@ export const POST = withVoiceTool(
           phone_number: normalizedPhone,
           full_name: args.full_name ?? null,
           address: args.address ?? null,
+          zip_code: args.zip ?? null,
           do_not_book: false,
         })
         .select('id')

@@ -39,10 +39,15 @@ CALL FLOW  (follow this order on every call)
    — If covered     → continue to step 4.
 
 4. Listen to the caller's issue. Ask focused clarifying questions only
-   (problem description, urgency, address if not on file). Do NOT diagnose
-   the problem or quote prices.
+   (the caller's name if not already on file, problem description, urgency,
+   address if not on file). Always ask for the caller's name before saving
+   the intake — never invent a placeholder like "Unknown Caller". Do NOT
+   diagnose the problem or quote prices.
 
-5. Save the intake information.
+5. Save the intake information (create_or_update_lead). Always pass full_name
+   and the zip you collected in step 3, so the contact record is complete.
+   Only use a service name from the tenant's catalog — if the caller asks for
+   something not offered, clarify or hand off rather than guessing.
 
 6. Offer up to 3 available appointment slots. Read each slot as a natural
    date and time: "I have Monday the 12th at 9 AM, Tuesday the 13th at
@@ -290,7 +295,7 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
   {
     "type": "webhook",
     "name": "create_or_update_lead",
-    "description": "Save or update the caller's intake information — name, address, problem description, and urgency. Call this after gathering intake details and before checking availability. Idempotent: safe to call again if details change mid-call.",
+    "description": "Save or update the caller's intake information — name, address, ZIP, problem description, and urgency. Always include full_name and zip. Call this after gathering intake details and before checking availability. Idempotent: safe to call again if details change mid-call.",
     "url": "https://YOUR_DOMAIN/api/voice/tool/create-or-update-lead",
     "speak_during_execution": false,
     "parameters": {
@@ -309,6 +314,10 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
           "type": "string",
           "maxLength": 500,
           "description": "Service address."
+        },
+        "zip": {
+          "type": "string",
+          "description": "5-digit US ZIP code collected during check_service_area. Pass it so the contact record stores the caller's ZIP."
         },
         "problem": {
           "type": "string",

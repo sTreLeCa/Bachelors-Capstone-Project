@@ -36,7 +36,12 @@ interface EmergencySlot {
 export const POST = withVoiceTool('get_availability', GetAvailabilityInput, async (args, ctx) => {
   const db = createServiceClient();
 
-  // 1. Service → duration + buffer (case-insensitive match, fallback to first active)
+  // 1. Service → duration + buffer (case-insensitive exact match on the tenant's
+  //    catalog). NO fallback: if the requested job type is not a real service we
+  //    must not silently offer slots for a *different* service — book_appointment
+  //    resolves the same job_type and would then fail with "no service found",
+  //    leaving the caller with offered times that cannot be booked. Fail clearly
+  //    here instead so the agent can clarify or hand off.
   const { data: svcData } = await db
     .from('services')
     .select('duration_minutes, buffer_minutes')
@@ -44,19 +49,12 @@ export const POST = withVoiceTool('get_availability', GetAvailabilityInput, asyn
     .ilike('name', args.job_type)
     .maybeSingle();
 
-  const { data: fallbackSvc } = svcData
-    ? { data: null }
-    : await db
-        .from('services')
-        .select('duration_minutes, buffer_minutes')
-        .eq('tenant_id', ctx.tenantId)
-        .eq('is_active', true)
-        .limit(1)
-        .maybeSingle();
-
-  const service = (svcData ?? fallbackSvc) as ServiceRow | null;
+  const service = svcData as ServiceRow | null;
   if (!service) {
-    return buildFail('No active services configured for this tenant.', 'escalate');
+    return buildFail(
+      `We don't currently offer "${args.job_type}". Please clarify the service the caller needs, or transfer to a team member.`,
+      'escalate',
+    );
   }
 
   const durationMs = service.duration_minutes * 60_000;

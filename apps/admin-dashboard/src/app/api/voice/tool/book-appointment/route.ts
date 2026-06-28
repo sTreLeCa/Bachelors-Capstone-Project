@@ -51,12 +51,15 @@ export const POST = withVoiceTool(
 
     const db = createServiceClient();
 
-    // 2. Service lookup — get id, duration, buffer, inquiry-only flag
+    // 2. Service lookup — get id, duration, buffer, inquiry-only flag.
+    //    Uses the SAME case-insensitive match as get_availability so a job_type
+    //    that produced slots is guaranteed to resolve here too (an earlier `.eq`
+    //    exact match failed on casing/whitespace and broke booking mid-call).
     const { data: svcData } = await db
       .from('services')
       .select('id, duration_minutes, buffer_minutes, is_inquiry_only')
       .eq('tenant_id', ctx.tenantId)
-      .eq('name', args.job_type)
+      .ilike('name', args.job_type)
       .maybeSingle();
 
     const service = svcData as ServiceRow | null;

@@ -91,10 +91,10 @@ interface DbConfig {
 }
 
 function makeDb(cfg: DbConfig) {
-  // services: .select().eq().eq().maybeSingle()
+  // services: .select().eq().ilike().maybeSingle()
   const svcMaybe = vi.fn().mockResolvedValue({ data: cfg.service });
-  const svcEqName = vi.fn().mockReturnValue({ maybeSingle: svcMaybe });
-  const svcEqTenant = vi.fn().mockReturnValue({ eq: svcEqName });
+  const svcIlikeName = vi.fn().mockReturnValue({ maybeSingle: svcMaybe });
+  const svcEqTenant = vi.fn().mockReturnValue({ ilike: svcIlikeName });
   const svcSelect = vi.fn().mockReturnValue({ eq: svcEqTenant });
 
   // leads: .select().eq().eq().maybeSingle()

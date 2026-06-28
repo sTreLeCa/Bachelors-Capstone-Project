@@ -36,6 +36,11 @@ export const CreateOrUpdateLeadInput = z.object({
   phone: z.string().max(30).optional(),
   full_name: z.string().min(1).max(200).optional(),
   address: z.string().min(1).max(500).optional(),
+  // ZIP is collected earlier by check_service_area; the agent passes it here so
+  // it is persisted on the contact (check_service_area only reads it, never saves it).
+  // Loose validation on purpose: a malformed ZIP must never fail the whole lead —
+  // losing the intake is far worse than storing an odd ZIP string.
+  zip: z.string().max(20).optional(),
   problem: z.string().min(1).max(2000),
   urgency: z.enum(URGENCY_LEVELS),
   sentiment: z.string().max(50).optional(),
