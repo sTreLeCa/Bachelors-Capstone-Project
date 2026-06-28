@@ -29,11 +29,25 @@ export async function GET(request: Request): Promise<Response> {
 
   // Read tenant_settings exactly the way the cron does: same service client.
   const db = createServiceClient();
-  const { data, error } = await db.from('tenant_settings').select('tenant_id, calendar_config');
+  const tenantId = 'aaaaaaaa-0000-0000-0000-000000000001';
+  const { data: allRows, error } = await db
+    .from('tenant_settings')
+    .select('tenant_id, calendar_config');
+
+  const { data: syncSettings, error: syncSettingsError } = await db
+    .from('tenant_settings')
+    .select('calendar_config')
+    .eq('tenant_id', tenantId)
+    .single();
+
+  const syncCalendarConfig = syncSettings as {
+    calendar_config?: { refresh_token?: string };
+  } | null;
+  const syncTokenTail = syncCalendarConfig?.calendar_config?.refresh_token?.slice(-6) ?? null;
 
   const rows =
     (
-      data as { tenant_id: string; calendar_config: { refresh_token?: string } | null }[] | null
+      allRows as { tenant_id: string; calendar_config: { refresh_token?: string } | null }[] | null
     )?.map((r) => ({
       tenant_id: r.tenant_id,
       tokenTail: r.calendar_config?.refresh_token?.slice(-6) ?? null,
@@ -47,7 +61,10 @@ export async function GET(request: Request): Promise<Response> {
     // OAuth wiring:
     googleRedirectUri: process.env['GOOGLE_CALENDAR_REDIRECT_URI'] ?? null,
     googleClientIdPrefix: (process.env['GOOGLE_CALENDAR_CLIENT_ID'] ?? '').slice(0, 14),
-    // What the deployed service client actually reads from tenant_settings:
+    // Exact query path used by syncCalendarEvent:
+    syncQueryTokenTail: syncTokenTail,
+    syncQueryError: syncSettingsError?.message ?? null,
+    // Full table scan (sanity check for duplicate rows):
     tenantSettings: rows,
     readError: error?.message ?? null,
     vercelEnv: process.env['VERCEL_ENV'] ?? null,
