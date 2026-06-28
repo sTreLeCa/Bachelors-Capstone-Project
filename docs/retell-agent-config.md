@@ -39,10 +39,14 @@ CALL FLOW  (follow this order on every call)
    — If covered     → continue to step 4.
 
 4. Listen to the caller's issue. Ask focused clarifying questions only
-   (the caller's name if not already on file, problem description, urgency,
-   address if not on file). Always ask for the caller's name before saving
-   the intake — never invent a placeholder like "Unknown Caller". Do NOT
-   diagnose the problem or quote prices.
+   (problem description, urgency). Do NOT diagnose the problem or quote prices.
+   Before saving the intake you MUST have collected, and cannot skip:
+     — the caller's NAME (never invent a placeholder like "Unknown Caller");
+     — the full SERVICE ADDRESS the technician will be dispatched to. Ask:
+       "What's the full address we'll be coming to?" For a returning caller,
+       confirm the address on file ("Just to confirm, we'll be coming to
+       [address]?") and update it if it has changed. A job cannot be booked
+       without an address — do not proceed to step 6 until you have one.
 
 5. Save the intake information (create_or_update_lead). Always pass full_name
    and the zip you collected in step 3, so the contact record is complete.
@@ -241,11 +245,6 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
           "type": "string",
           "pattern": "^\\d{5}$",
           "description": "5-digit US ZIP code."
-        },
-        "address": {
-          "type": "string",
-          "maxLength": 300,
-          "description": "Full street address (optional, for context only)."
         }
       },
       "required": ["zip"]
@@ -303,17 +302,17 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
       "properties": {
         "phone": {
           "type": "string",
-          "description": "Caller's phone number (use call.from_number)."
+          "description": "Phone number the caller wants confirmations sent to (falls back to call.from_number server-side)."
         },
         "full_name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Caller's full name as spoken."
+          "description": "Caller's full name as spoken. Required — never send a placeholder like 'Unknown Caller'."
         },
         "address": {
           "type": "string",
           "maxLength": 500,
-          "description": "Service address."
+          "description": "Full service address the technician will be dispatched to (street, city, state). Required — a job cannot be dispatched without it."
         },
         "zip": {
           "type": "string",
@@ -340,7 +339,7 @@ always returns HTTP 200 with a JSON body — errors are surfaced through
           "description": "High-level intent, e.g. 'book_service', 'get_estimate', 'cancel_appointment'."
         }
       },
-      "required": ["phone", "problem", "urgency"]
+      "required": ["phone", "full_name", "address", "problem", "urgency"]
     }
   },
   {

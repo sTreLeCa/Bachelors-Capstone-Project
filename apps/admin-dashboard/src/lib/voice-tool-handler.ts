@@ -110,6 +110,7 @@ export function withVoiceTool<T>(
     const toolArgs: unknown = payload['args'] ?? payload;
     const parsed = schema.safeParse(toolArgs);
     if (!parsed.success) {
+      const fieldErrors = parsed.error.flatten().fieldErrors;
       await writeAudit(db, {
         tenant_id: tenantId,
         actor: 'ai_agent',
@@ -118,9 +119,13 @@ export function withVoiceTool<T>(
         trace_id: traceId,
         call_id: retellCallId,
       });
+      // Surface the actual per-field problems so a retry can be informed. The old
+      // generic "correct field names" message misled the agent — the field names
+      // were fine; specific values were rejected — so it retried blindly and gave up.
       return NextResponse.json(
         buildFail(
-          'Invalid tool arguments. Please retry with the correct field names.',
+          `Invalid tool arguments for these fields: ${JSON.stringify(fieldErrors)}. ` +
+            'Keep the same field names; fix the listed values and retry.',
           'continue_intake',
         ),
         { status: 200 },
