@@ -74,6 +74,21 @@ export async function GET(request: Request) {
     }
 
     // 5. Persist refresh token — service client bypasses RLS, explicit tenant_id required
+    // #region agent log
+    const callbackSupabaseHost = new URL(process.env['SUPABASE_URL']!).host;
+    const callbackTokenTail = tokens.refresh_token.slice(-6);
+    console.log(
+      '[dbg][calendar/callback] supabaseHost=',
+      callbackSupabaseHost,
+      'tokenTail=',
+      callbackTokenTail,
+      'tenant=',
+      tenantId,
+      'redirectUri=',
+      process.env.GOOGLE_CALENDAR_REDIRECT_URI,
+    );
+    fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'calendar/callback/route.ts:78',message:'calendar callback persisting token',data:{supabaseHost:callbackSupabaseHost,tokenTail:callbackTokenTail,tenantId,redirectUri:process.env.GOOGLE_CALENDAR_REDIRECT_URI??null},timestamp:Date.now(),hypothesisId:'B',runId:'pre-fix'})}).catch(()=>{});
+    // #endregion
     await service
       .from('tenant_settings')
       .update({ calendar_config: { refresh_token: tokens.refresh_token } })

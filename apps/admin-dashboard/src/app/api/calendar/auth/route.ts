@@ -21,6 +21,15 @@ export async function GET(request: Request) {
     process.env.GOOGLE_CALENDAR_REDIRECT_URI,
   );
 
+  // #region agent log
+  console.log(
+    '[dbg][calendar/auth] redirectUri=',
+    process.env.GOOGLE_CALENDAR_REDIRECT_URI,
+    'supabaseHost=',
+    process.env['SUPABASE_URL'] ? new URL(process.env['SUPABASE_URL']).host : 'missing',
+  );
+  // #endregion
+
   // 3. Generate Auth URL
   const state = randomBytes(16).toString('hex');
   const url = oauth2Client.generateAuthUrl({

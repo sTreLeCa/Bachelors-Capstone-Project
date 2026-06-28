@@ -99,6 +99,13 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const db = createServiceClient();
+  // #region agent log
+  const cronSupabaseHost = process.env['SUPABASE_URL']
+    ? new URL(process.env['SUPABASE_URL']).host
+    : 'missing';
+  console.log('[dbg][workflow-runner] supabaseHost=', cronSupabaseHost, 'vercelEnv=', process.env['VERCEL_ENV'] ?? 'unknown');
+  fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'3f839c'},body:JSON.stringify({sessionId:'3f839c',location:'workflow-runner/route.ts:103',message:'workflow-runner cron start',data:{supabaseHost:cronSupabaseHost,vercelEnv:process.env['VERCEL_ENV']??null},timestamp:Date.now(),hypothesisId:'A-C',runId:'pre-fix'})}).catch(()=>{});
+  // #endregion
   const summary: RunSummary = {
     fetched: 0,
     processed: 0,
