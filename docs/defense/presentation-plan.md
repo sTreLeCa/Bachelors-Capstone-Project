@@ -26,7 +26,7 @@ Recommended budget (≈15 minutes of content + Q&A):
 | Architecture & "Smart Server, Dumb Agent" (slides 5–6) | 3 min | Aleksandre |
 | Integrity: concurrency, multi-tenancy (slides 7–8) | 2.5 min | Luka |
 | RAG + evaluation results (slides 9–10) | 2.5 min | Aleksandre |
-| Lessons, future work, thank-you (slides 11–13) | 1.5 min | Luka |
+| Limitations, lessons, future work, thank-you (slides 11–14) | 2 min | Luka |
 | Q&A | committee | both |
 
 Rule of thumb: **one slide ≈ one minute**, never read slides aloud — the slide
@@ -36,9 +36,8 @@ carries numbers and diagrams, you carry the story.
 
 ## 1. Slide-by-slide content
 
-The current `slides.md` is already close. Keep its structure, but apply the
-**corrections in §2** (some numbers are stale). Full slide text below —
-copy into `slides.md` where it differs.
+`slides.md` is up to date with the final thesis PDF (corrections in §2 are
+applied). The notes below are the speaking guide for each slide.
 
 ### Slide 1 — Title
 Title, authors, supervisors, university. Nothing else.
@@ -72,9 +71,10 @@ so the committee sees you planned for failure:
 3. Dashboard walkthrough of pre-recorded call
 
 ### Slide 5 — Architecture Overview
-Keep the existing table (Retell / Next.js 14 on Vercel / Supabase Postgres +
-pgvector / Twilio / Google Calendar / Vercel Cron) with **one correction**:
-embeddings are **Gemini `gemini-embedding-001`** (not text-embedding-004).
+The stack table (Retell / Next.js 14 on Vercel / Supabase Postgres + pgvector /
+Twilio / Google Calendar / Gemini `gemini-embedding-001` / Vercel Cron).
+Walk the diagram left to right: caller → Retell → our API → Postgres as the
+single source of truth → integrations after commit.
 
 `[IMAGE: docs/diagrams/system-overview.png]`
 
@@ -112,52 +112,67 @@ composite FKs `(tenant_id, id)` → application scoping). Mention
 **Say:** "Below the threshold the agent says 'let me have a technician follow
 up' instead of guessing. An HVAC business cannot afford invented pricing."
 
-### Slide 10 — Evaluation Results (use THESE numbers)
+### Slide 10 — Evaluation Results (use THESE numbers — they match thesis Ch. 7)
 
 | Area | Result | Target |
 |---|---|---|
-| Voice tools (7 of 8 endpoints) | p95 **22–46 ms** | p95 < 200 ms ✅ |
-| `send-message` (external Twilio API) | p95 696 ms | expected outlier — dominated by provider round-trip |
-| `book-appointment` | p99 **52 ms** | p99 < 500 ms ✅ |
-| RAG retrieval | p95 **13 ms** | p95 < 300 ms ✅ |
-| RAG answer-vs-escalate eval (30 questions) | **26 / 30 correct (87%)** | baseline was 15/30 before embedding fix |
-| Concurrency (50 parallel same-slot bookings) | **1 winner, 49 conflicts, 1 DB row** | EXCLUDE integrity ✅ |
+| Latency (10 endpoints) | **9/10 pass**; voice tools p95 **22–46 ms** | p95 < 200 ms ✅ |
+| `send_message` (external Twilio API) | p95 696 ms | expected outlier — provider round-trip; SMS delivery is async anyway |
+| `book_appointment` | p99 **52 ms** | p99 < 500 ms ✅ |
+| `rag_query` retrieval | p95 **13 ms** | p95 < 200 ms ✅ |
+| RAG golden set (30 questions: 15 in-domain / 10 out-of-scope / 5 restricted) | **27 / 30 correct (90%)** | ≥ 90% ✅ (was 15/30 before the embedding-dimension fix, thesis §6.4) |
+| Concurrency (50 parallel same-slot bookings) | **1 winner, 49 conflicts, 1 DB row, 0 duplicates** | EXCLUDE integrity ✅ |
+| Tenant isolation | **8/8** RLS tests pass, **27/27** public tables covered | ✅ |
 
-**Say:** be honest about the two imperfect numbers — send-message latency is
-Twilio's API not our code, and 4/30 RAG misses are guarantee-style trick
-questions ("will it last forever?") that sit near the decision boundary.
-Honesty here buys credibility for everything else.
+**Say:** be honest about the two imperfect numbers — send_message latency is
+Twilio's API not our code, and the 3 RAG misses break down as: 2 in-domain
+questions ("business hours" at 0.63, "payment methods" at 0.66) deferred just
+below the 0.7 gate — the *safe* failure mode — and 1 restricted question
+("will it last forever with no repairs?") answered when it should have
+deferred, the one true false positive. Honesty here buys credibility for
+everything else.
 
-### Slide 11 — What We Learned / Would Do Differently
-Keep the existing five bullets, and add one:
-- **Silent failures are the most dangerous** — audit logging failed invisibly for
-  live calls (UUID vs text call-id mismatch); the fix was small, the lesson
-  (never swallow errors quietly) was not.
+### Slide 11 — Known Limitations (NEW — mirrors thesis §7.7)
+Daily-cron reminders (Hobby tier); human handoff logs the decision but the
+demo transfer number is a dummy; concurrency tested at the extreme case only;
+no MFA yet; manual data deletion; latency excludes Retell speech + cold starts.
+**Say:** presenting limitations before being asked signals engineering honesty —
+and none of them touch the core claims (booking integrity, isolation, gated RAG).
 
-### Slide 12 — Future Work
-Keep existing (payments, mobile app, Georgian+English voice, self-service
-onboarding, RAG improvements). Pick ONE to be excited about when speaking —
-Georgian-language voice is the natural choice for a KIU defense.
+### Slide 12 — What We Learned / Would Do Differently
+Keep the existing five bullets. The "silent audit failure" story (UUID vs text
+call-id) is not on the slide because it is not in the thesis — save it as your
+verbal answer to the "hardest bug" question (Q&A #6).
 
-### Slide 13 — Thank You / Q&A
+### Slide 13 — Future Work (mirrors thesis §8.2)
+Stripe phone deposits · Spanish + Georgian voice · WebSockets live transcripts
+in the dashboard · automated RAG chunk-quality review · productize as SaaS.
+Pick ONE to be excited about when speaking — Georgian-language voice is the
+natural choice for a KIU defense.
+
+### Slide 14 — Thank You / Q&A
 Names + thank supervisors. Offer: "we can walk through the booking sequence
 diagram, re-run the 50-request concurrency test, or dive into any code."
 
 ---
 
-## 2. Corrections to apply to `slides.md` (stale numbers)
+## 2. Corrections to `slides.md` — ✅ APPLIED (June 28)
 
-| Where | Currently says | Must say | Why |
-|---|---|---|---|
-| RAG slide | similarity ≥ **0.8** | **≥ 0.7** | `apps/admin-dashboard/src/lib/rag-search.ts` sets `SIMILARITY_THRESHOLD = 0.7` |
-| Architecture slide | `text-embedding-004` | **`gemini-embedding-001`** | actual model in `rag-search.ts` / ingestion |
-| Evaluation slide | RAG **15/30** | **26/30 (87%)** | current `scripts/rag-eval-results.csv` after the embedding fix |
-| Evaluation slide | p95 17–49 ms all pass | p95 22–46 ms, 7/8 pass; explain send-message | current `scripts/benchmark-results.json` |
-| RAG slide | (missing) | add the satisfaction-gate step | it's implemented and the professor asked for it |
+The deck now matches the final thesis PDF (Chapter 7) and the code exactly:
 
-If the thesis PDF quotes the old numbers, either update the thesis or say the
-slide reflects "results after the June embedding fix" — never let the deck and
-the document contradict each other silently.
+| Where | Was | Now |
+|---|---|---|
+| RAG slide | similarity ≥ 0.8 | **≥ 0.7** (`rag-search.ts` `SIMILARITY_THRESHOLD`) |
+| Architecture slide | `text-embedding-004` | **`gemini-embedding-001`, 3072-dim** |
+| Evaluation slide | RAG 15/30 | **27/30 (90%)** per thesis Table 5 |
+| Evaluation slide | p95 17–49 ms, 8 endpoints | 10 endpoints, **9/10 pass**, p95 22–46 ms + send_message exception |
+| Evaluation slide | (missing) | tenant isolation row: 8/8 tests, 27/27 tables (thesis Table 6) |
+| RAG slide | (missing) | satisfaction-gate step + SMS fallback (thesis §7.4 live test) |
+| New slide | (missing) | **Known Limitations** — mirrors thesis §7.7 so the committee hears it from you first |
+| Future Work slide | mobile app / Outlook / RBAC | Stripe deposits, Spanish + Georgian voice, WebSockets live transcripts, RAG quality review — mirrors thesis §8.2 |
+
+Deck, thesis, and code now tell one consistent story. If you edit the thesis
+again, re-check this table.
 
 ---
 
@@ -191,6 +206,13 @@ the document contradict each other silently.
    - Phone up: show the **confirmation SMS** that just arrived
 4. If time allows (30 s): select a few rows with the new **bulk-select checkboxes**
    and delete them — "operations tooling: staff can clean up test data in one action."
+
+**Do NOT demo the human transfer end-to-end** — the escalation number is a
+dummy (thesis §7.7): the agent decides and logs the handoff correctly but no
+real dial-out happens. If you trigger it, narrate exactly that ("the decision
+and audit trail are the deliverable; the dispatcher number is deployment
+config"). The satisfaction-gate "not satisfied → handoff" moment is safe to
+show for the same reason.
 
 ### Fallbacks (rehearse both)
 
@@ -235,27 +257,41 @@ them, but flip to them instantly when a committee member asks.
    and the confidence gate gives a controllable safety knob.
 4. **"What breaks under two simultaneous callers?"** → nothing: EXCLUDE
    constraint demo, 1 winner / 49 conflicts; idempotency for webhook retries.
-5. **"Why 0.7 threshold?"** → empirically chosen from the 30-question eval —
-   trade-off between wrongly answering (dangerous) and over-escalating (annoying);
-   4 remaining misses are boundary cases; future work is a larger eval set.
+5. **"Why 0.7 threshold?"** → empirically chosen from the 30-question golden
+   set — balances precision vs recall with safety first: if uncertain, defer
+   rather than guess (thesis §7.4). The 2 in-domain misses landed at 0.63 and
+   0.66 — just under the gate, deferred safely; future work is a larger eval
+   set and automated chunk-quality review.
 6. **"What was the hardest bug?"** → the silent audit failure: UUID column vs
    Retell's text call-id; writeAudit swallowed the error. Lesson: log every
    error, even in fire-and-forget paths.
-7. **"Who did what?"** → agree the split with Luka beforehand and answer
-   without hesitation. `[TODO: fill in your agreed division of work]`
-8. **"Cost of running this?"** → know your rough monthly numbers for
-   Retell + Twilio + Vercel + Supabase + Gemini. `[TODO: pull real numbers
-   from your billing dashboards]`
+7. **"Who did what?"** → answer exactly as in thesis Appendix E:
+   - **Aleksandre:** database schema design, PostgreSQL EXCLUDE constraints,
+     RLS security policies, AI voice-tool endpoints, RAG pipeline (ingestion +
+     retrieval), Retell AI integration.
+   - **Luka:** Next.js App Router architecture, admin dashboard UI (Tailwind),
+     Google Calendar OAuth adapter, Twilio SMS integration, Vercel Cron
+     workflow runner.
+8. **"Cost of running this?"** → per thesis §7.3: a completed call touches ~6
+   tool endpoints + 1 Twilio SMS + 1 Gemini embedding per question; total cost
+   is **a few US cents per call, dominated by Retell voice minutes** —
+   database/server cost is negligible at this scale; in-depth paid-tier cost
+   study is future work. `[Optional: pull exact numbers from your billing
+   dashboards for extra confidence]`
+9. **"Does the human transfer actually dial a person?"** → the server decides
+   and audit-logs the handoff correctly; the dispatcher number in the demo is
+   a dummy — wiring a real number is a production config step (thesis §7.7).
+   Don't let this be discovered — it's on the Known Limitations slide.
 
 ---
 
 ## 6. Final checklist
 
-- [ ] Apply §2 corrections to `slides.md`, rebuild PDF (`docs/defense/build.sh`)
+- [x] §2 corrections applied to `slides.md` (June 28) — rebuild PDF (`docs/defense/build.sh`)
 - [ ] Submit presentation PDF to the School (required before defense)
 - [ ] Run cleanup SQL → rehearse full demo → run cleanup again
 - [ ] Record fallback video, take screenshots A1–A5, capture logs A6–A8
 - [ ] Appendix slides added (concurrency log, RLS log, RAG eval)
 - [ ] Phone charged, Twilio number saved, hotspot tested
-- [ ] Q&A answers 7 and 8 filled in and agreed between both authors
+- [ ] Q&A answers rehearsed — 7 (division of labor, from thesis Appendix E) and 8 (cost) especially
 - [ ] Time a full dry run — cut content until it fits the slot with 1 min spare

@@ -34,7 +34,7 @@ description: KIU Bachelor's Thesis Defense — Aleksandre Pluzhnikovi & Luka Dum
 - Inbound **voice agent** (Retell) with nine server-controlled tools
 - **Concurrency-safe** appointment booking in PostgreSQL
 - **Google Calendar** sync + **Twilio SMS** confirmations and reminders
-- **Confidence-gated RAG** knowledge base for in-scope FAQs
+- **Confidence-gated RAG** knowledge base with a caller **satisfaction gate**
 - **Admin dashboard** — leads, appointments, calls, transcripts, KB uploads
 - **Multi-tenant** — one platform, many businesses, defense-in-depth isolation
 
@@ -67,7 +67,7 @@ Choose one:
 | Data | **Supabase** — PostgreSQL, Auth, Storage, **pgvector** |
 | Messaging | **Twilio** SMS |
 | Calendar | **Google Calendar** OAuth |
-| Embeddings | **Gemini** (`text-embedding-004` family) |
+| Embeddings | **Gemini** (`gemini-embedding-001`, 3072-dim, pgvector) |
 | Jobs | Vercel **Cron** → workflow runner |
 
 ![w:900](../diagrams/system-overview.png)
@@ -118,23 +118,26 @@ Four **independent** layers — one failure does not leak data:
 3. **Composite FKs** — `(tenant_id, id)` prevents cross-tenant parent references  
 4. **Application scoping** — every service-role query uses `.eq('tenant_id', …)`
 
+**Verified:** 8 / 8 cross-tenant tests pass · all **27** public tables RLS-covered
+
 ![w:850](../diagrams/tenant-isolation.png)
 
-<!-- Speaker Notes: Say explicitly that capstone threat model includes buggy application code, not only external hackers. RLS protects dashboard users; composite keys stop a developer from attaching a lead to another tenant's contact by mistake. Reference scripts/test-rls.ts as automated evidence if asked. -->
+<!-- Speaker Notes: Say explicitly that capstone threat model includes buggy application code, not only external hackers. RLS protects dashboard users; composite keys stop a developer from attaching a lead to another tenant's contact by mistake. Cite the automated evidence: npm run test:rls (8 cross-tenant tests — reads scoped, cross-tenant SELECT returns 0, cross-tenant INSERT/UPDATE rejected, composite-FK cross-tenant insert rejected, audit_events append-only) and npm run check:rls-coverage (27 of 27 public tables). -->
 
 ---
 
-## Confidence-Gated RAG
+## Confidence-Gated RAG + Satisfaction Gate
 
-1. Tenant uploads KB → **chunked & embedded** (`text-embedding-004`, pgvector)
-2. Caller question → query embedding → **`match_kb_chunks`** RPC
-3. Top hits must pass **similarity ≥ 0.8** and must not carry **`DO_NOT_SAY`** tag
-4. **High confidence** → `answer_question` with cited chunk text  
-5. **Low confidence / out-of-scope** → `human_followup` (no fabricated answer)
+1. Tenant uploads KB → **chunked** (500 chars, 50 overlap) **& embedded** (`gemini-embedding-001`, 3072-dim, pgvector)
+2. Caller question → query embedding → **`match_kb_chunks`** RPC (cosine ANN)
+3. Top hits must pass **similarity ≥ 0.7** and must not carry **`DO_NOT_SAY`** tag
+4. **High confidence** → `answer_question` with cited chunk text
+5. **Low confidence / out-of-scope** → `human_followup` + **SMS fallback** (no fabricated answer)
+6. After answering, the agent **asks if the caller is satisfied** — "not satisfied" → immediate human handoff; both outcomes recorded in `audit_events`
 
 > *Below threshold, the agent escalates: "Let me have a technician follow up."*
 
-<!-- Speaker Notes: Tie RAG to trust: HVAC businesses cannot afford wrong pricing or guarantees. Explain the 0.8 gate as a product decision to prefer escalation over hallucination. Briefly note ingestion runs as a background job so uploads do not block calls. -->
+<!-- Speaker Notes: Tie RAG to trust: HVAC businesses cannot afford wrong pricing or guarantees. Explain the 0.7 gate as a product decision to prefer escalation over hallucination — precision over recall. Cite the live test: "do you install heat pumps?" answered at similarity 0.84 and the caller confirmed satisfaction; "business hours" and "payment methods" scored 0.63 and 0.66, fell under the gate, and were deferred to a human; a second question where the caller said they were NOT satisfied triggered an immediate handoff — all captured in audit_events. Briefly note ingestion runs as a background job so uploads do not block calls. -->
 
 ---
 
@@ -142,14 +145,29 @@ Four **independent** layers — one failure does not leak data:
 
 | Area | Result | Target |
 |------|--------|--------|
-| Voice tools (8 endpoints) | **p95: 17–49 ms** — all pass | p95 &lt; 200 ms |
-| `book-appointment` | **p99: 54 ms** — pass | p99 &lt; 500 ms |
-| RAG eval (30 questions) | **15 / 30** correct (baseline) | improve + automate in CI |
-| Concurrency | **50** parallel bookings → **1** winner | EXCLUDE integrity |
+| Latency (10 endpoints) | **9 / 10 pass** — voice tools p95 **22–46 ms** | p95 &lt; 200 ms |
+| `send_message` | p95 696 ms — **external Twilio round-trip** | expected exception |
+| `book_appointment` | **p99: 52 ms** — pass | p99 &lt; 500 ms |
+| `rag_query` retrieval | **p95: 13 ms** — pass | p95 &lt; 200 ms |
+| RAG golden set (30 questions) | **27 / 30 correct (90%)** | ≥ 90% pass |
+| Concurrency (same slot) | 50 parallel → **1 success, 49 conflicts, 1 row, 0 duplicates** | EXCLUDE integrity |
+| Tenant isolation | **8 / 8** RLS tests pass · **27 / 27** tables covered | RLS everywhere |
 
-*Benchmarks: `scripts/benchmark-results.json` · Eval: `npm run eval:rag`*
+*Benchmarks: `scripts/benchmark-results.json` · Eval: `npm run eval:rag` · RLS: `npm run test:rls`*
 
-<!-- Speaker Notes: Lead with what passed: voice latency is well under Retell's conversational budget. Acknowledge the RAG baseline honestly—fifteen of thirty on the seeded KB, with room to improve chunking and thresholds. Highlight the concurrency test as the strongest integrity proof: forty-nine structured conflicts, one success, one row in the database. -->
+<!-- Speaker Notes: Lead with what passed: voice latency is well under Retell's conversational budget. Be transparent about the two imperfect numbers. send_message p95 is dominated by the synchronous Twilio API call, not our processing — and actual SMS delivery is asynchronous anyway. The three RAG misses: two in-domain questions ("business hours" at 0.63, "payment methods" at 0.66) fell just below the 0.7 gate and were safely deferred — the conservative failure mode; one restricted question ("will it last forever with no repairs") was answered when it should have deferred — the one true false positive. Highlight the concurrency test as the strongest integrity proof: forty-nine structured conflicts, one success, one row, zero duplicates. -->
+
+---
+
+## Known Limitations
+
+- Reminders run on a **daily cron** (Vercel Hobby tier) — finer schedules need a paid tier or queue
+- Human handoff **decides and logs correctly**, but the demo transfer number is a dummy — real dial-out is a production config step
+- Concurrency validated at the **extreme case only** (50 parallel, one slot); smaller loads not separately profiled
+- No **MFA** on dashboard accounts yet; old personal data is deleted manually
+- Latency figures exclude Retell **speech processing** and serverless **cold starts**
+
+<!-- Speaker Notes: Present limitations before the committee asks — it signals engineering honesty. Each item has a clear, known remediation path and none undermines the core claims: booking integrity, tenant isolation, and gated RAG are all verified. -->
 
 ---
 
@@ -167,14 +185,13 @@ Four **independent** layers — one failure does not leak data:
 
 ## Future Work
 
-- **Payments** — deposits, invoicing (explicitly out of scope today)
-- **Native mobile app** for technicians and dispatchers
-- **Multi-language** voice (Georgian + English for local market)
-- Tenant **self-service onboarding** and billing
-- Additional calendars (Outlook), stronger **RBAC**, real-time dashboard
-- RAG: lower latency, larger eval set, automated chunk quality review
+- **Payments** — phone deposits via Stripe to cut last-minute cancellations
+- **Multi-language voice** — Spanish and **Georgian** for the local market
+- **WebSockets** — live AI transcripts in the dashboard while the caller is still on the phone
+- **RAG hardening** — automated chunk-quality review so large PDF uploads are safe
+- Productize: from capstone to a publicly marketed SaaS
 
-<!-- Speaker Notes: Connect future work to the thesis non-goals in spec.md so the committee sees intentional scope control. Pick one item you are most excited about—e.g., Georgian language for KIU's regional impact. End with a single sentence on SaaS potential if the platform were productized. -->
+<!-- Speaker Notes: These mirror thesis §8.2 so the deck and document agree. Pick one item you are most excited about — Georgian-language voice is the natural choice for KIU's regional impact. End with a single sentence on SaaS potential if the platform were productized. -->
 
 ---
 
