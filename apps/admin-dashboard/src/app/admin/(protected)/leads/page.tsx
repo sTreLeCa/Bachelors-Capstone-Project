@@ -3,6 +3,12 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import LeadStatusFilter from './LeadStatusFilter';
+import {
+  BulkSelectProvider,
+  BulkSelectCheckbox,
+  BulkSelectAllCheckbox,
+  BulkDeleteBar,
+} from '@/components/BulkDelete';
 
 const PAGE_SIZE = 20;
 const STATUS_OPTIONS = ['all', 'new', 'contacted', 'converted', 'closed'] as const;
@@ -125,93 +131,107 @@ export default async function LeadsPage({ searchParams }: PageProps) {
   const nextHref = `/admin/leads?status=${encodeURIComponent(status)}&page=${page + 1}`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Leads</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            {total} {total === 1 ? 'lead' : 'leads'} total
-          </p>
+    <BulkSelectProvider>
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">Leads</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              {total} {total === 1 ? 'lead' : 'leads'} total
+            </p>
+          </div>
+          <LeadStatusFilter currentStatus={status} statuses={STATUS_OPTIONS} />
         </div>
-        <LeadStatusFilter currentStatus={status} statuses={STATUS_OPTIONS} />
-      </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <Th>Contact name</Th>
-              <Th>Phone</Th>
-              <Th>Problem</Th>
-              <Th>Urgency</Th>
-              <Th>Status</Th>
-              <Th>Created</Th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200 bg-white">
-            {leads.length === 0 ? (
+        <BulkDeleteBar
+          endpoint="/api/admin/leads"
+          itemLabel="lead"
+          confirmSuffix="Associated jobs will be deleted too."
+        />
+
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
               <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-500">
-                  No leads found{status !== 'all' ? ` with status "${status}"` : ''}.
-                </td>
+                <th scope="col" className="w-10 px-4 py-3">
+                  <BulkSelectAllCheckbox ids={leads.map((l) => l.id)} />
+                </th>
+                <Th>Contact name</Th>
+                <Th>Phone</Th>
+                <Th>Problem</Th>
+                <Th>Urgency</Th>
+                <Th>Status</Th>
+                <Th>Created</Th>
               </tr>
-            ) : (
-              leads.map((lead) => {
-                const name = formatName(lead.contacts);
-                return (
-                  <tr key={lead.id} className="hover:bg-gray-50">
-                    <Td>
-                      <Link
-                        href={`/admin/leads/${lead.id}`}
-                        className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
-                      >
-                        {name}
-                      </Link>
-                    </Td>
-                    <Td className="text-gray-600">{lead.contacts?.phone_number ?? '—'}</Td>
-                    <Td className="max-w-xs truncate text-gray-700">{lead.problem ?? '—'}</Td>
-                    <Td className="capitalize text-gray-700">{lead.urgency ?? '—'}</Td>
-                    <Td>
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(lead.status)}`}
-                      >
-                        {lead.status}
-                      </span>
-                    </Td>
-                    <Td className="text-gray-600">{formatDate(lead.created_at)}</Td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-gray-200 bg-white">
+              {leads.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-500">
+                    No leads found{status !== 'all' ? ` with status "${status}"` : ''}.
+                  </td>
+                </tr>
+              ) : (
+                leads.map((lead) => {
+                  const name = formatName(lead.contacts);
+                  return (
+                    <tr key={lead.id} className="hover:bg-gray-50">
+                      <td className="w-10 px-4 py-3">
+                        <BulkSelectCheckbox id={lead.id} label="Select lead" />
+                      </td>
+                      <Td>
+                        <Link
+                          href={`/admin/leads/${lead.id}`}
+                          className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                        >
+                          {name}
+                        </Link>
+                      </Td>
+                      <Td className="text-gray-600">{lead.contacts?.phone_number ?? '—'}</Td>
+                      <Td className="max-w-xs truncate text-gray-700">{lead.problem ?? '—'}</Td>
+                      <Td className="capitalize text-gray-700">{lead.urgency ?? '—'}</Td>
+                      <Td>
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(lead.status)}`}
+                        >
+                          {lead.status}
+                        </span>
+                      </Td>
+                      <Td className="text-gray-600">{formatDate(lead.created_at)}</Td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600">
-          Page {page} of {totalPages}
-        </p>
-        <div className="flex items-center gap-2">
-          {isFirstPage ? (
-            <button type="button" disabled className="btn-secondary">
-              Previous
-            </button>
-          ) : (
-            <Link href={prevHref} className="btn-secondary">
-              Previous
-            </Link>
-          )}
-          {isLastPage ? (
-            <button type="button" disabled className="btn-secondary">
-              Next
-            </button>
-          ) : (
-            <Link href={nextHref} className="btn-secondary">
-              Next
-            </Link>
-          )}
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-600">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex items-center gap-2">
+            {isFirstPage ? (
+              <button type="button" disabled className="btn-secondary">
+                Previous
+              </button>
+            ) : (
+              <Link href={prevHref} className="btn-secondary">
+                Previous
+              </Link>
+            )}
+            {isLastPage ? (
+              <button type="button" disabled className="btn-secondary">
+                Next
+              </button>
+            ) : (
+              <Link href={nextHref} className="btn-secondary">
+                Next
+              </Link>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </BulkSelectProvider>
   );
 }

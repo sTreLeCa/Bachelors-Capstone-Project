@@ -4,6 +4,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@repo/db';
 import AppointmentFilters from './AppointmentFilters';
 import DeleteButton from '@/components/DeleteButton';
+import {
+  BulkSelectProvider,
+  BulkSelectCheckbox,
+  BulkSelectAllCheckbox,
+  BulkDeleteBar,
+} from '@/components/BulkDelete';
 
 const ALLOWED_STATUSES = new Set(['pending', 'confirmed', 'cancelled', 'completed']);
 
@@ -153,90 +159,104 @@ export default async function AppointmentsPage({ searchParams }: PageProps) {
   const appointments = (appointmentsRaw as unknown as AppointmentListRow[] | null) ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Appointments</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          {appointments.length} {appointments.length === 1 ? 'appointment' : 'appointments'}
-        </p>
-      </div>
+    <BulkSelectProvider>
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Appointments</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            {appointments.length} {appointments.length === 1 ? 'appointment' : 'appointments'}
+          </p>
+        </div>
 
-      <AppointmentFilters />
+        <AppointmentFilters />
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <Th>Date / time</Th>
-              <Th>Contact</Th>
-              <Th>Service</Th>
-              <Th>Status</Th>
-              <Th>Sync status</Th>
-              <Th></Th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200 bg-white">
-            {appointments.length === 0 ? (
+        <BulkDeleteBar
+          endpoint="/api/admin/appointments"
+          itemLabel="appointment"
+          confirmSuffix="No cancellation SMS will be sent."
+        />
+
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
               <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-sm text-gray-500">
-                  No appointments found.
-                </td>
+                <th scope="col" className="w-10 px-4 py-3">
+                  <BulkSelectAllCheckbox ids={appointments.map((a) => a.id)} />
+                </th>
+                <Th>Date / time</Th>
+                <Th>Contact</Th>
+                <Th>Service</Th>
+                <Th>Status</Th>
+                <Th>Sync status</Th>
+                <Th></Th>
               </tr>
-            ) : (
-              appointments.map((appt) => {
-                const href = `/admin/appointments/${appt.id}`;
-                return (
-                  <tr key={appt.id} className="group hover:bg-gray-50">
-                    <td className="p-0">
-                      <Link
-                        href={href}
-                        className="block px-4 py-3 text-sm font-medium text-blue-600 group-hover:underline"
-                      >
-                        {formatDateTime(appt.start_time)}
-                      </Link>
-                    </td>
-                    <td className="p-0">
-                      <Link href={href} className="block px-4 py-3 text-sm text-gray-700">
-                        {formatName(appt.contacts)}
-                      </Link>
-                    </td>
-                    <td className="p-0">
-                      <Link href={href} className="block px-4 py-3 text-sm text-gray-700">
-                        {appt.services?.name ?? '—'}
-                      </Link>
-                    </td>
-                    <td className="p-0">
-                      <Link href={href} className="block px-4 py-3 text-sm">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(appt.status)}`}
+            </thead>
+            <tbody className="divide-y divide-gray-200 bg-white">
+              {appointments.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-gray-500">
+                    No appointments found.
+                  </td>
+                </tr>
+              ) : (
+                appointments.map((appt) => {
+                  const href = `/admin/appointments/${appt.id}`;
+                  return (
+                    <tr key={appt.id} className="group hover:bg-gray-50">
+                      <td className="w-10 px-4 py-3">
+                        <BulkSelectCheckbox id={appt.id} label="Select appointment" />
+                      </td>
+                      <td className="p-0">
+                        <Link
+                          href={href}
+                          className="block px-4 py-3 text-sm font-medium text-blue-600 group-hover:underline"
                         >
-                          {appt.status}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="p-0">
-                      <Link href={href} className="block px-4 py-3 text-sm">
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${syncBadgeClass(appt.sync_status)}`}
-                        >
-                          {formatSyncStatus(appt.sync_status)}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3">
-                      <DeleteButton
-                        endpoint={`/api/admin/appointments/${appt.id}`}
-                        confirmMessage="Cancel and delete this appointment? A cancellation SMS will be sent to the contact."
-                        label="Delete"
-                      />
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                          {formatDateTime(appt.start_time)}
+                        </Link>
+                      </td>
+                      <td className="p-0">
+                        <Link href={href} className="block px-4 py-3 text-sm text-gray-700">
+                          {formatName(appt.contacts)}
+                        </Link>
+                      </td>
+                      <td className="p-0">
+                        <Link href={href} className="block px-4 py-3 text-sm text-gray-700">
+                          {appt.services?.name ?? '—'}
+                        </Link>
+                      </td>
+                      <td className="p-0">
+                        <Link href={href} className="block px-4 py-3 text-sm">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(appt.status)}`}
+                          >
+                            {appt.status}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="p-0">
+                        <Link href={href} className="block px-4 py-3 text-sm">
+                          <span
+                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${syncBadgeClass(appt.sync_status)}`}
+                          >
+                            {formatSyncStatus(appt.sync_status)}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3">
+                        <DeleteButton
+                          endpoint={`/api/admin/appointments/${appt.id}`}
+                          confirmMessage="Cancel and delete this appointment? A cancellation SMS will be sent to the contact."
+                          label="Delete"
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </BulkSelectProvider>
   );
 }
