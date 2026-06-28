@@ -17,6 +17,7 @@ type ContactRow = {
 type CallDetailRow = {
   id: string;
   contact_id: string | null;
+  retell_call_id: string | null;
   status: string;
   duration_seconds: number | null;
   created_at: string;
@@ -188,7 +189,7 @@ export default async function CallDetailPage({ params }: { params: { id: string 
     .from('calls')
     .select(
       `
-      id, contact_id, status, duration_seconds, created_at,
+      id, contact_id, retell_call_id, status, duration_seconds, created_at,
       contacts ( id, first_name, last_name, full_name, phone_number )
     `,
     )
@@ -198,6 +199,11 @@ export default async function CallDetailPage({ params }: { params: { id: string 
 
   const call = callRaw as unknown as CallDetailRow | null;
   if (!call) notFound();
+
+  // Audit events written during a live call are correlated by Retell's call id
+  // (text, e.g. "call_3f1a…"), not by our internal calls.id UUID — include both
+  // so the tool timeline works for live calls as well as legacy/seeded rows.
+  const auditCallIds = [params.id, call.retell_call_id].filter((v): v is string => Boolean(v));
 
   const [transcriptResult, auditResult] = await Promise.all([
     service
@@ -209,7 +215,7 @@ export default async function CallDetailPage({ params }: { params: { id: string 
     service
       .from('audit_events')
       .select('id, action, actor, metadata, created_at')
-      .eq('call_id', params.id)
+      .in('call_id', auditCallIds)
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: true }),
   ]);
