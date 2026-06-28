@@ -17,6 +17,7 @@
     "seed:kb": "tsx scripts/seed-kb.ts",
     "eval:rag": "npx tsx scripts/eval-rag.ts",
     "demo:e2e": "npx tsx scripts/e2e-demo.ts",
+    "demo:sms": "npx tsx scripts/demo-rag-sms.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
