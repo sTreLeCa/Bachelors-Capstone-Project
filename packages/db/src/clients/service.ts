@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { noStoreFetch } from './no-store-fetch';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THIS BYPASSES RLS — every query MUST explicitly filter by tenant_id.
@@ -41,7 +42,11 @@ export function createServiceClient() {
   const supabaseUrl = process.env['SUPABASE_URL']!;
   const supabaseHost = new URL(supabaseUrl).host;
   // #region agent log
-  console.log('[dbg][createServiceClient] creating singleton supabaseHost=', supabaseHost);
+  console.log(
+    '[dbg][createServiceClient] creating singleton supabaseHost=',
+    supabaseHost,
+    'noStoreFetch=true',
+  );
   fetch('http://127.0.0.1:7663/ingest/8d498ad7-6016-461a-842d-005e7e064291', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3f839c' },
@@ -58,6 +63,7 @@ export function createServiceClient() {
   // #endregion
   _client = createClient(supabaseUrl, process.env['SUPABASE_SERVICE_ROLE_KEY']!, {
     auth: { persistSession: false },
+    global: { fetch: noStoreFetch },
   });
   return _client;
 }

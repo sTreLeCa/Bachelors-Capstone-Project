@@ -9,3 +9,4 @@
 
 export { createServerClient } from './server';
 export { createServiceClient } from './service';
+export { noStoreFetch } from './no-store-fetch';
