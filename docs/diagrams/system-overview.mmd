@@ -13,7 +13,7 @@ flowchart LR
 
     subgraph RAG["RAG Pipeline"]
         Storage --> Ingest[Document Ingestion Job]
-        Ingest --> Embedding[Gemini text-embedding-004]
+        Ingest --> Embedding[Gemini gemini-embedding-001]
         Embedding --> KB[(kb_documents + kb_chunks / pgvector)]
         NextAPI -->|/api/kb/query| KB
         KB --> NextAPI

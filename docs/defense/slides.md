@@ -44,17 +44,16 @@ description: KIU Bachelor's Thesis Defense — Aleksandre Pluzhnikovi & Luka Dum
 
 ## Live Demo
 
-### Pause here (~3 minutes)
+**A real phone call, end to end:**
 
-Choose one:
+1. Caller dials the business number — the **AI agent answers**
+2. Intake: name, problem, **service-area check** by ZIP
+3. Caller asks a question → **knowledge base answers** → agent confirms satisfaction
+4. Agent offers **real availability** and books the appointment
+5. **SMS confirmation** arrives on the caller's phone
+6. Dashboard shows the **lead, transcript, tool timeline, and appointment** — created live
 
-1. **`npm run demo:e2e`** — scripted voice-tool chain (lookup → service area → lead → availability → book → call log)
-2. **Live phone call** — dial the tenant Twilio number and complete intake + booking
-3. **Dashboard walkthrough** — show the lead, appointment, and call record created by the demo
-
-*Have dev server + Supabase running before the defense.*
-
-<!-- Speaker Notes: Tell the committee you will now show the system working end-to-end rather than only describing it. If the phone line is risky, fall back to the E2E script and then open the admin UI. Keep this segment under three minutes and narrate what the server is deciding at each step. -->
+<!-- Speaker Notes: INTERNAL — pause here, ~3 minutes. Primary: live phone call on speaker, then the dashboard walkthrough in the order above. Fallback if phone/network is risky: npm run demo:e2e (scripted tool chain: lookup → service area → lead → availability → book → call log) then show the dashboard; last resort: the pre-recorded rehearsal video. Have the production dashboard already logged in and Supabase reachable BEFORE the defense starts. Narrate what the server decides at each step; keep under three minutes. -->
 
 ---
 
@@ -70,9 +69,15 @@ Choose one:
 | Embeddings | **Gemini** (`gemini-embedding-001`, 3072-dim, pgvector) |
 | Jobs | Vercel **Cron** → workflow runner |
 
-![w:900](../diagrams/system-overview.png)
+<!-- Speaker Notes: Just name the layers here; the next slide shows how they connect. Stress that Postgres is the single source of truth. -->
 
-<!-- Speaker Notes: Walk left-to-right on the diagram if displayed: caller hits Retell, Retell calls your Next.js API, Postgres is the source of truth, integrations run after commit. Stress that the database sits in the center so policy and booking integrity are never delegated to the LLM. -->
+---
+
+## System Architecture
+
+![w:1150](../diagrams/system-overview.png)
+
+<!-- Speaker Notes: Walk left-to-right: caller hits Retell, Retell calls our Next.js API over HMAC-signed webhooks, Postgres is the source of truth, integrations (Calendar, Twilio) run after commit as async jobs. Stress that the database sits in the center so policy and booking integrity are never delegated to the LLM. -->
 
 ---
 
@@ -120,9 +125,15 @@ Four **independent** layers — one failure does not leak data:
 
 **Verified:** 8 / 8 cross-tenant tests pass · all **27** public tables RLS-covered
 
-![w:850](../diagrams/tenant-isolation.png)
-
 <!-- Speaker Notes: Say explicitly that capstone threat model includes buggy application code, not only external hackers. RLS protects dashboard users; composite keys stop a developer from attaching a lead to another tenant's contact by mistake. Cite the automated evidence: npm run test:rls (8 cross-tenant tests — reads scoped, cross-tenant SELECT returns 0, cross-tenant INSERT/UPDATE rejected, composite-FK cross-tenant insert rejected, audit_events append-only) and npm run check:rls-coverage (27 of 27 public tables). -->
+
+---
+
+## Tenant Isolation Layers
+
+![h:540](../diagrams/tenant-isolation.png)
+
+<!-- Speaker Notes: One request travels through all four layers; a bug in any single layer is caught by the ones below it. Point at the composite-FK layer — it is the least common of the four in industry practice and worth ten seconds of explanation. -->
 
 ---
 
@@ -143,17 +154,19 @@ Four **independent** layers — one failure does not leak data:
 
 ## Evaluation Results
 
+<style scoped>
+table { font-size: 0.72em; }
+</style>
+
 | Area | Result | Target |
 |------|--------|--------|
 | Latency (10 endpoints) | **9 / 10 pass** — voice tools p95 **22–46 ms** | p95 &lt; 200 ms |
-| `send_message` | p95 696 ms — **external Twilio round-trip** | expected exception |
+| `send_message` | p95 696 ms — external Twilio round-trip | expected exception |
 | `book_appointment` | **p99: 52 ms** — pass | p99 &lt; 500 ms |
 | `rag_query` retrieval | **p95: 13 ms** — pass | p95 &lt; 200 ms |
 | RAG golden set (30 questions) | **27 / 30 correct (90%)** | ≥ 90% pass |
-| Concurrency (same slot) | 50 parallel → **1 success, 49 conflicts, 1 row, 0 duplicates** | EXCLUDE integrity |
+| Concurrency (same slot) | 50 parallel → **1 success, 49 conflicts, 1 row** | EXCLUDE integrity |
 | Tenant isolation | **8 / 8** RLS tests pass · **27 / 27** tables covered | RLS everywhere |
-
-*Benchmarks: `scripts/benchmark-results.json` · Eval: `npm run eval:rag` · RLS: `npm run test:rls`*
 
 <!-- Speaker Notes: Lead with what passed: voice latency is well under Retell's conversational budget. Be transparent about the two imperfect numbers. send_message p95 is dominated by the synchronous Twilio API call, not our processing — and actual SMS delivery is asynchronous anyway. The three RAG misses: two in-domain questions ("business hours" at 0.63, "payment methods" at 0.66) fell just below the 0.7 gate and were safely deferred — the conservative failure mode; one restricted question ("will it last forever with no repairs") was answered when it should have deferred — the one true false positive. Highlight the concurrency test as the strongest integrity proof: forty-nine structured conflicts, one success, one row, zero duplicates. -->
 
@@ -203,4 +216,12 @@ Kutaisi International University · School of Computer Science
 
 Questions?
 
-<!-- Speaker Notes: Thank the supervisors by name and the committee for their time. Offer to dive deeper into EXCLUDE, RLS, or the demo trace. If silence, suggest a prompt: "We can walk through the inbound call sequence diagram or re-run the fifty-request concurrency test." -->
+<!-- Speaker Notes: Thank the supervisors by name and the committee for their time. Offer to dive deeper into EXCLUDE, RLS, or the demo trace. If silence, suggest a prompt: "We can walk through the inbound call sequence diagram or re-run the fifty-request concurrency test." The appendix slide after this one holds the call sequence diagram for exactly that question. -->
+
+---
+
+## Appendix — Inbound Call Sequence
+
+![h:540](../diagrams/inbound-call-sequence.png)
+
+<!-- Speaker Notes: Reference slide for Q&A only — do not present it. Use it if the committee asks how a booking flows from Retell through the tools to the database and back. -->
