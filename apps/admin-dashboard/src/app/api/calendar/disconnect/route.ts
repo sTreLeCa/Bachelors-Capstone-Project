@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@repo/db';
+
+export const dynamic = 'force-dynamic';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@repo/db';
 
 export async function POST(_request: Request) {
-  // 1. Verify user is logged in
-  const supabase = await createServerClient();
+  // 1. Verify user is logged in (cookie-based client reads the session)
+  const supabase = createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -13,18 +16,22 @@ export async function POST(_request: Request) {
   }
 
   try {
-    // 2. Fetch the tenant_settings row to get the ID
-    const { data: settings } = await supabase.from('tenant_settings').select('id').single();
+    // 2. Look up tenant via service client with explicit tenant_id filter
+    const service = createServiceClient();
+    const { data: tenantUser } = await service
+      .from('tenant_users')
+      .select('tenant_id')
+      .eq('user_id', user.id)
+      .single();
 
-    if (settings) {
-      // 3. Clear the calendar config
-      await supabase
-        .from('tenant_settings')
-        .update({
-          calendar_config: {},
-        })
-        .eq('id', settings.id);
+    if (!tenantUser) {
+      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
     }
+
+    const tenantId = (tenantUser as unknown as { tenant_id: string }).tenant_id;
+
+    // 3. Clear the calendar config — service client bypasses RLS, explicit tenant_id required
+    await service.from('tenant_settings').update({ calendar_config: {} }).eq('tenant_id', tenantId);
 
     return NextResponse.json({ status: 'success' });
   } catch (error) {
